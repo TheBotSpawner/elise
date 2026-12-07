@@ -76,6 +76,7 @@ describe("settings registry (ADR-068)", () => {
       "storage",
       "shortcuts",
       "account",
+      "apps",
       "usage",
       "billing",
     ]);

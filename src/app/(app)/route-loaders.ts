@@ -35,6 +35,7 @@ import { load as schedules } from "./schedules/load";
 import { load as schedulesResultsId } from "./schedules/results/[id]/load";
 import { load as settingsAccount } from "./settings/account/load";
 import { load as settingsAppearance } from "./settings/appearance/load";
+import { load as settingsApps } from "./settings/apps/load";
 import { load as settingsGeneral } from "./settings/general/load";
 import { load as settings } from "./settings/load";
 import { load as settingsMemory } from "./settings/memory/load";
@@ -83,6 +84,7 @@ export const ROUTE_LOADERS: Partial<Record<AppRoute, RouteLoader<unknown>>> = {
   "/schedules/results/[id]": schedulesResultsId,
   "/settings": settings,
   "/settings/account": settingsAccount,
+  "/settings/apps": settingsApps,
   "/settings/appearance": settingsAppearance,
   "/settings/general": settingsGeneral,
   "/settings/memory": settingsMemory,

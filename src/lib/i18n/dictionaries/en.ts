@@ -3014,6 +3014,7 @@ export const en = {
       shortcuts: { title: "Shortcuts", hint: "Your phrases for things ELISE already does" },
       account: { title: "Account", hint: "Email, sign-in and sign out" },
       usage: { title: "Usage", hint: "Your activity this month" },
+      apps: { title: "Connected apps", hint: "ChatGPT, Claude and other apps you allowed" },
       billing: { title: "Billing", hint: "Plans and payments" },
     },
     general: {
@@ -5217,6 +5218,43 @@ It leaves History and ELISE stops remembering it, as whenever you delete a conve
     clearFilters: "Clear",
     applyFilters: "Apply",
     clearSearch: "Clear search",
+  },
+  /** Connected apps (ADR-142): consent screen and Settings → Connected apps. */
+  connectedApps: {
+    consentTitle: (app: string) => `${app} wants to use your ELISE`,
+    consentBody:
+      "It will act as you, only on what you choose below. It never sees your password, and it can't approve deletes for you: those wait for you in ELISE.",
+    from: (host: string) => `Requested by ${host}`,
+    sendsTo: (host: string) => `After you decide, you go back to ${host}.`,
+    account: "Account",
+    workspace: "Workspace",
+    permissions: "What it may do",
+    access: { read: "See", write: "Create and edit", delete: "Archive and delete" },
+    deleteNote: "Archiving and deleting always waits for your approval in ELISE.",
+    domains: {
+      tasks: "Tasks",
+      lists: "Lists",
+      notes: "Notes",
+      habits: "Habits",
+      goals: "Goals",
+      finance: "Finance (records only, never moves money)",
+    },
+    duration:
+      "Stays connected while it's used; after 30 days without use it has to ask again. Revoke it anytime in Settings → Connected apps.",
+    allow: "Allow",
+    deny: "Cancel",
+    chooseOne: "Choose at least one permission.",
+    cannotConnect: "This app can't connect to ELISE",
+    title: "Connected apps",
+    hint: "ChatGPT, Claude and other apps you allowed",
+    empty: "No app is connected. When you add ELISE in ChatGPT or Claude, it shows up here.",
+    connected: (date: string) => `Connected ${date}`,
+    lastUsed: (date: string) => `Last used ${date}`,
+    neverUsed: "Not used yet",
+    revoke: "Revoke",
+    revoked: "Access revoked",
+    recent: "Recent activity",
+    noActivity: "No activity yet.",
   },
 };
 

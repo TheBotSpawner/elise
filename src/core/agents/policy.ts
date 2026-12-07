@@ -39,6 +39,11 @@ export function decidePolicy({
   // A user acting directly in the UI is the confirmation (the UI shows its own destructive dialog).
   if (origin === "user_ui") return { kind: "execute" };
 
+  // An external app (ADR-142) never deletes, archives or reaches out on its own: the person
+  // approves it inside ELISE, where the app can't answer for them.
+  if (origin === "external" && operation.kind !== "write")
+    return { kind: "require_approval", reason: reasonFor(operation) };
+
   const mode = ruleMode ?? operation.defaultApproval;
   switch (mode) {
     case "allow_automatically":

@@ -341,7 +341,7 @@ export type ActionRow = {
   target_type: string | null;
   target_id: string | null;
   risk_level: "low" | "medium" | "high" | "critical";
-  origin: "ai" | "user_ui" | "schedule" | "system";
+  origin: "ai" | "user_ui" | "schedule" | "system" | "external";
   status:
     | "proposed"
     | "waiting_for_clarification"
@@ -429,7 +429,7 @@ export type AuditEventRow = {
   provider_key: string | null;
   connection_id: string | null;
   approval_id: string | null;
-  origin: "ai" | "user_ui" | "schedule" | "system";
+  origin: "ai" | "user_ui" | "schedule" | "system" | "external";
   result: "success" | "failure" | "pending";
   metadata: Json;
   created_at: Ts;
@@ -1576,6 +1576,48 @@ export type DesktopAuthCodeRow = {
   created_at: Ts;
 };
 
+/** ADR-142: connected apps (ChatGPT, Claude…). Codes and tokens are server-only, stored hashed. */
+export type OAuthAuthorizationCodeRow = {
+  code_hash: string;
+  client_id: string;
+  client_name: string;
+  redirect_uri: string;
+  code_challenge: string;
+  scopes: string[];
+  resource: string;
+  user_id: string;
+  workspace_id: string;
+  expires_at: Ts;
+  used_at: Ts | null;
+  created_at: Ts;
+};
+
+export type OAuthGrantRow = {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  client_id: string;
+  client_name: string;
+  client_host: string;
+  scopes: string[];
+  resource: string;
+  session_ciphertext: string | null;
+  session_version: number;
+  created_at: Ts;
+  last_used_at: Ts | null;
+  revoked_at: Ts | null;
+  revoked_reason: "user" | "replaced" | "refresh_reuse" | "session_lost" | null;
+};
+
+export type OAuthTokenRow = {
+  token_hash: string;
+  grant_id: string;
+  kind: "access" | "refresh";
+  expires_at: Ts;
+  used_at: Ts | null;
+  created_at: Ts;
+};
+
 export type HomeHubCredentialRow = { hub_id: string; token_hash: string; created_at: Ts };
 
 export type HomePairingCodeRow = {
@@ -1924,6 +1966,30 @@ export type Database = {
         DesktopAuthCodeRow,
         "code_hash" | "challenge" | "user_id" | "workspace_id" | "installation_id" | "expires_at"
       >;
+      oauth_authorization_codes: Table<
+        OAuthAuthorizationCodeRow,
+        | "code_hash"
+        | "client_id"
+        | "client_name"
+        | "redirect_uri"
+        | "code_challenge"
+        | "scopes"
+        | "resource"
+        | "user_id"
+        | "workspace_id"
+        | "expires_at"
+      >;
+      oauth_grants: Table<
+        OAuthGrantRow,
+        | "user_id"
+        | "workspace_id"
+        | "client_id"
+        | "client_name"
+        | "client_host"
+        | "scopes"
+        | "resource"
+      >;
+      oauth_tokens: Table<OAuthTokenRow, "token_hash" | "grant_id" | "kind" | "expires_at">;
       method_versions: Table<MethodVersionRow, "workspace_id" | "method_id" | "version">;
       method_references: Table<
         MethodReferenceRow,

@@ -5,6 +5,7 @@ import { requireAuthContext } from "@/application/auth-context";
 import { AppError } from "@/core/errors";
 import * as approvals from "@/features/approvals/actions";
 import * as attachments from "@/features/chat/attachment-actions";
+import * as connectedApps from "@/features/connected-apps/actions";
 import * as connections from "@/features/connections/actions";
 import * as contexts from "@/features/contexts/actions";
 import * as email from "@/features/email/actions";
@@ -40,6 +41,7 @@ export const maxDuration = 60;
 const RPC_MODULES: Record<string, Record<string, unknown>> = {
   "features/approvals/actions": approvals,
   "features/chat/attachment-actions": attachments,
+  "features/connected-apps/actions": connectedApps,
   "features/connections/actions": connections,
   "features/contexts/actions": contexts,
   "features/email/actions": email,

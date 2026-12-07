@@ -41,6 +41,7 @@ export const APP_ROUTES = [
   "/schedules/results/[id]",
   "/settings",
   "/settings/account",
+  "/settings/apps",
   "/settings/appearance",
   "/settings/billing",
   "/settings/desktop",

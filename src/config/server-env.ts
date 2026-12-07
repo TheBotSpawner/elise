@@ -161,6 +161,13 @@ const serverEnvSchema = z.object({
    * asks for the legacy `search:read` scope and searches with search.messages (ADR-062).
    */
   SLACK_LEGACY_SEARCH: z.enum(["true", "false"]).optional(),
+  /**
+   * Connected apps (ADR-142): ChatGPT, Claude and other MCP/API clients sign in to ELISE with
+   * OAuth. "on" serves discovery, consent, tokens, /api/mcp and /api/v1; off by default.
+   * EXTERNAL_APP_CLIENT_HOSTS: the only hosts whose client metadata documents ELISE trusts.
+   */
+  EXTERNAL_APPS: z.enum(["on", "off"]).default("off"),
+  EXTERNAL_APP_CLIENT_HOSTS: z.string().min(1).default("chatgpt.com,claude.ai,claude.com"),
   /** 32 random bytes, base64. Encrypts OAuth credentials at rest. */
   ELISE_ENCRYPTION_KEY: z.string().min(1).optional(),
   ELISE_ENCRYPTION_KEY_PREVIOUS: z.string().min(1).optional(),

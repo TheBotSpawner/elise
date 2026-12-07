@@ -5,6 +5,7 @@ import {
   CreditCard,
   HardDrive,
   Palette,
+  PlugZap,
   SlidersHorizontal,
   Sparkles,
   UserRound,
@@ -28,6 +29,7 @@ export const SETTINGS_SECTIONS = [
   { id: "storage", group: "personal", icon: HardDrive },
   { id: "shortcuts", group: "personal", icon: Zap },
   { id: "account", group: "account", icon: UserRound },
+  { id: "apps", group: "account", icon: PlugZap },
   { id: "usage", group: "account", icon: BarChart3 },
   { id: "billing", group: "account", icon: CreditCard },
 ] as const satisfies readonly { id: string; group: "personal" | "account"; icon: LucideIcon }[];

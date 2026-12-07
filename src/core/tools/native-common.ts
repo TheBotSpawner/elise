@@ -4,7 +4,8 @@ import { AppError } from "../errors";
 
 /** Where a native record came from, for audit and debugging. */
 export function sourceOf(ctx: ToolContext): EntrySource {
-  return ctx.origin === "user_ui" ? "user_ui" : ctx.origin === "ai" ? "ai" : ctx.origin;
+  // A connected app (ADR-142) is an assistant acting for the person; the audit keeps "external".
+  return ctx.origin === "external" ? "ai" : ctx.origin;
 }
 
 /**

@@ -83,7 +83,8 @@ import type { WorkspacePort } from "../workspace/port";
 import type { SurfacePayloads } from "../workspace/registry";
 import type { ClockPayload, TimerPayload } from "../workspace/time";
 
-export type ActionOrigin = "ai" | "user_ui" | "schedule" | "system";
+/** `external`: an app the person connected to ELISE (ChatGPT, Claude…) over MCP or the API (ADR-142). */
+export type ActionOrigin = "ai" | "user_ui" | "schedule" | "system" | "external";
 
 export interface ToolContext {
   workspaceId: string;
@@ -135,6 +136,8 @@ export interface ToolContext {
    * the turn. Only embedded providers (YouTube) read it; never stored.
    */
   music?: ClientPlayback | null;
+  /** The connected app behind an `external` call: traced with every execution (ADR-142). */
+  external?: { grantId: string; client: string; requestId: string } | null;
 }
 
 /** Capability → provider contract. Grows as capabilities are implemented. */

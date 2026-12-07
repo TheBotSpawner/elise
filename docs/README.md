@@ -54,6 +54,8 @@ These documents are the source of truth for product and architecture decisions. 
 | `36-notion-recurring-widgets.md` | Notion retrieval and "latest published", honest not-found, source management, one-answer widgets, recurring tasks (ADR-114/115) |
 | `37-mercadolibre-official-prices.md` | Mercado Libre official prices by exact listing, OAuth for ELISE's account, SerpApi removed, article cards, newest-first Canvas, voice language (ADR-116) |
 | `38-cost-accounting.md` | Costos por cuenta y límites: datos reales, cobertura por ruta, tarifario, límites propuestos, activación segura (ADR-138) |
+| `39-connected-apps.md` | Apps conectadas: ChatGPT y Claude por OAuth + MCP remoto, API REST v1, matriz por dominio, seguridad, rollout (ADR-142) |
+| ADR-142 | ELISE como servidor OAuth propio (CIMD, PKCE, tokens opacos por recurso), MCP sin sesión y REST v1 sobre el mismo ejecutor; borrar o archivar se aprueba en ELISE; apagado por defecto, migración 071 sin aplicar |
 | ADR-117 | Broadlink found by Desktop (local hello; the engine in WSL2 only sees DHCP), published IR profiles (SmartIR) before learning |
 | ADR-118 | Smart Life / Tuya: remotes already set up in Smart Life imported as ready devices, sent through Tuya's cloud (dev-linked account; consumer OAuth blocked), off by default |
 | ADR-119 | Smart Life / Tuya multiusuario: cada persona conecta SU cuenta por el OAuth oficial de Tuya (H5, su centro de datos), tokens cifrados por conexión, dispositivos de nube sin hub (migración 067), aislamiento por workspace |

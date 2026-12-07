@@ -76,7 +76,12 @@ describe("route inventory", () => {
   it("every Server Action module the screens use is callable from Desktop", () => {
     // Deliberately absent: sign-in (Desktop's own override) and approving a Desktop sign-in
     // (the browser's page, /desktop/connect).
-    const exempt = new Set(["features/auth/actions", "features/desktop/actions"]);
+    const exempt = new Set([
+      "features/auth/actions",
+      "features/desktop/actions",
+      // OAuth consent for connected apps (ADR-142) happens in the browser, like sign-in.
+      "features/connected-apps/consent",
+    ]);
     const rpc = read("src/app/api/desktop/rpc/route.ts");
     const modules: string[] = [];
     const walk = (dir: string) => {

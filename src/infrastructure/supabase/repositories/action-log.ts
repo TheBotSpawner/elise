@@ -147,6 +147,8 @@ export class SupabaseActionLog implements ActionLog {
       latency_ms: e.latencyMs,
       error_code: e.errorCode,
       started_at: e.startedAt.toISOString(),
+      // Which connected app ran it (ADR-142): ids only, never arguments or content.
+      ...(ctx.external ? { result_metadata: asJson(ctx.external) } : {}),
     });
     logger.info("tool.executed", {
       tool: e.toolName,
@@ -156,6 +158,9 @@ export class SupabaseActionLog implements ActionLog {
       workspace_id: ctx.workspaceId,
       run_id: ctx.aiRunId,
       origin: ctx.origin,
+      ...(ctx.external
+        ? { grant_id: ctx.external.grantId, request_id: ctx.external.requestId }
+        : {}),
     });
     if (error) logger.error("tool_execution.record_failed", { dbCode: error.code });
   }
@@ -173,7 +178,7 @@ export class SupabaseActionLog implements ActionLog {
       connection_id: connectionOrNull(e.connectionId),
       origin: ctx.origin,
       result: e.result,
-      metadata: asJson(e.metadata ?? {}),
+      metadata: asJson({ ...e.metadata, ...(ctx.external ? { external: ctx.external } : {}) }),
     });
     if (error) logger.error("audit.record_failed", { eventType: e.eventType, dbCode: error.code });
   }

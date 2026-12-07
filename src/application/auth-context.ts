@@ -66,7 +66,24 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   const { data } = await db.auth.getClaims();
   const userId = data?.claims?.sub;
   if (!userId) return null;
+  return loadAuthContext(
+    db,
+    userId,
+    typeof data.claims.email === "string" ? data.claims.email : null,
+  );
+});
 
+/**
+ * The person's profile and workspace, read through `db` — a client that already acts as them
+ * (session cookies, or a connected app's own session, ADR-142). `workspaceId` pins the workspace
+ * a connected app was granted: it must still be one the person is an active member of.
+ */
+export async function loadAuthContext(
+  db: ServerSupabase,
+  userId: string,
+  email: string | null,
+  workspaceId?: string,
+): Promise<AuthContext> {
   // RLS only returns workspaces the user is an active member of.
   // The chosen voice is read alongside, so speech never waits on another round trip.
   const [profileRes, workspacesRes, voiceRes] = await Promise.all([
@@ -85,7 +102,11 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   }
 
   // MVP: every user operates in their personal workspace; team workspaces come later.
-  const workspace = workspacesRes.data.find((w) => w.type === "personal") ?? workspacesRes.data[0];
+  const workspace = workspaceId
+    ? workspacesRes.data.find((w) => w.id === workspaceId)
+    : (workspacesRes.data.find((w) => w.type === "personal") ?? workspacesRes.data[0]);
+  if (workspaceId && !workspace)
+    throw new AppError("PERMISSION_DENIED", "No longer a member of this workspace");
   if (!profileRes.data || !workspace) {
     throw new AppError("AUTH_ERROR", "Account setup is incomplete", { recovery: "sign_in" });
   }
@@ -98,7 +119,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
   return {
     db,
     userId,
-    email: typeof data.claims.email === "string" ? data.claims.email : null,
+    email,
     workspaceId: workspace.id,
     profile: {
       displayName: profile.display_name,
@@ -112,7 +133,7 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
       dateOrder: resolveDateOrder(stored(DATE_ORDER_PREFERENCE_KEY)),
     },
   };
-});
+}
 
 /** Where the chosen voice lives (`user_preferences`, per person and workspace, under RLS). */
 export const VOICE_PREFERENCE_KEY = "voice.preferred_voice_key";

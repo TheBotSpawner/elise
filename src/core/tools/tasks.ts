@@ -193,7 +193,12 @@ export const createTaskTool: ToolDefinition = {
     }
     const task = await provider(env).create(fields, {
       userId: env.ctx.userId,
-      source: env.ctx.origin === "user_ui" ? "user_ui" : env.ctx.origin === "ai" ? "ai" : "system",
+      source:
+        env.ctx.origin === "user_ui"
+          ? "user_ui"
+          : env.ctx.origin === "ai" || env.ctx.origin === "external"
+            ? "ai"
+            : "system",
     });
     return {
       output: { created: forModel(task) },

@@ -47,7 +47,14 @@ describe("Desktop action stubs", () => {
     const listed = [...route.matchAll(/^\s+"(features\/[\w/-]+)":/gm)].map((m) => m[1]).sort();
     const expected = useServer
       .map((m) => m.key)
-      .filter((k) => !["features/auth/actions", "features/desktop/actions"].includes(k))
+      .filter(
+        (k) =>
+          ![
+            "features/auth/actions",
+            "features/desktop/actions",
+            "features/connected-apps/consent",
+          ].includes(k),
+      )
       .sort();
     expect(listed).toEqual(expected);
   });

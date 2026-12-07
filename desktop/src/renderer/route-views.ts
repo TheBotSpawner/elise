@@ -34,6 +34,7 @@ import { View as schedulesResultsId } from "@/app/(app)/schedules/results/[id]/v
 import { View as schedules } from "@/app/(app)/schedules/view";
 import { View as settingsAccount } from "@/app/(app)/settings/account/view";
 import { View as settingsAppearance } from "@/app/(app)/settings/appearance/view";
+import { View as settingsApps } from "@/app/(app)/settings/apps/view";
 import { View as settingsBilling } from "@/app/(app)/settings/billing/view";
 import { View as settingsGeneral } from "@/app/(app)/settings/general/view";
 import { View as settingsMemory } from "@/app/(app)/settings/memory/view";
@@ -92,6 +93,7 @@ export const ROUTE_VIEWS: Partial<Record<AppRoute, RouteView>> = {
   "/schedules/results/[id]": schedulesResultsId,
   "/settings": settings,
   "/settings/account": settingsAccount,
+  "/settings/apps": settingsApps,
   "/settings/appearance": settingsAppearance,
   "/settings/billing": settingsBilling,
   "/settings/general": settingsGeneral,

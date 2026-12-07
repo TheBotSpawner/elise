@@ -7,7 +7,8 @@ import type { Database } from "./database.types";
 
 /** Routes reachable without a session. Everything else requires authentication. */
 // API routes answer 401 themselves instead of being redirected to an HTML page.
-const PUBLIC_PATHS = ["/login", "/auth/", "/api/"];
+// /.well-known/ holds OAuth discovery documents for connected apps (ADR-142).
+const PUBLIC_PATHS = ["/login", "/auth/", "/api/", "/.well-known/"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => (p.endsWith("/") ? pathname.startsWith(p) : pathname === p));
