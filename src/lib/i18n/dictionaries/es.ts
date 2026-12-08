@@ -5274,6 +5274,7 @@ Se elimina del Historial y ELISE deja de recordarla, igual que siempre que borr�
     workspace: "Espacio de trabajo",
     permissions: "Qué puede hacer",
     access: { read: "Ver", write: "Crear y editar", delete: "Archivar y borrar" },
+    selectAll: "Seleccionar todo",
     deleteNote: "Archivar y borrar siempre espera tu aprobación en ELISE.",
     domains: {
       tasks: "Tareas",

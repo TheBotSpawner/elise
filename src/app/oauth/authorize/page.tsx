@@ -7,6 +7,7 @@ import { BrandWordmark } from "@/components/elise/brand";
 import { EXTERNAL_DOMAINS } from "@/core/external/scopes";
 import { decideAuthorization } from "@/features/connected-apps/consent";
 import { requestOrigin } from "@/features/connected-apps/origin";
+import { SelectAllScopes } from "@/features/connected-apps/select-all";
 import { getT } from "@/lib/i18n/server";
 
 export const metadata: Metadata = { title: "Connect an app" };
@@ -67,7 +68,10 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
       <form action={decideAuthorization} className="space-y-4">
         <input type="hidden" name="request" value={JSON.stringify(params)} />
         <fieldset className="space-y-2">
-          <legend className="mb-2 text-sm font-medium">{c.permissions}</legend>
+          <div className="mb-2 flex items-center justify-between gap-4">
+            <legend className="text-sm font-medium">{c.permissions}</legend>
+            <SelectAllScopes label={c.selectAll} />
+          </div>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-[12px] text-faint">

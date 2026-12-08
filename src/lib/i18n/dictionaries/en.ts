@@ -5230,6 +5230,7 @@ It leaves History and ELISE stops remembering it, as whenever you delete a conve
     workspace: "Workspace",
     permissions: "What it may do",
     access: { read: "See", write: "Create and edit", delete: "Archive and delete" },
+    selectAll: "Select all",
     deleteNote: "Archiving and deleting always waits for your approval in ELISE.",
     domains: {
       tasks: "Tasks",
