@@ -4,6 +4,7 @@ import { fold } from "./music-match";
 import { sameBV } from "../lexicon";
 import { destinationField } from "../providers/destination";
 import type { ProviderKey } from "../providers/types";
+import { repeatSchema } from "../tasks/recurrence";
 import { normalizeEntityTitle } from "../text";
 import {
   addDays,
@@ -104,6 +105,8 @@ export interface NewEvent {
   attendees: string[];
   location?: string;
   description?: string;
+  /** A repeating series: RFC 5545 RRULE body (no "RRULE:" prefix), anchored at `start`. */
+  recurrence?: string;
 }
 
 export interface EventPatch {
@@ -192,7 +195,9 @@ export const createEventInput = z
       .describe("Defaults to 60 for timed events."),
     calendar: ref
       .optional()
-      .describe("Calendar id from calendar.listCalendars, if not the default calendar."),
+      .describe(
+        'The calendar the user named ("Externo", "Trabajo"), by its name or its id from calendar.listCalendars. Omit for the default calendar.',
+      ),
     attendees: z
       .array(email)
       .max(50)
@@ -200,6 +205,11 @@ export const createEventInput = z
       .describe("Only people the user explicitly asked to invite."),
     location: z.string().trim().max(500).optional(),
     description: z.string().trim().max(5000).optional(),
+    repeat: repeatSchema
+      .optional()
+      .describe(
+        'Only for a repeating event: "todos los miércoles" → {freq:"weekly", days:["we"]}; "todos los días" → {freq:"daily"}. The first occurrence is `start`.',
+      ),
     destination: destinationField,
   })
   .strict();

@@ -291,6 +291,7 @@ export class GoogleCalendarProvider implements CalendarProvider {
       start: toGoogleTime(event.start, event.timezone),
       end: toGoogleTime(event.end, event.timezone),
       attendees: event.attendees.length ? event.attendees.map((email) => ({ email })) : undefined,
+      recurrence: event.recurrence ? [`RRULE:${event.recurrence}`] : undefined,
     };
     const sendUpdates = event.attendees.length ? "all" : "none";
     const url = `${API}/calendars/${encodeURIComponent(calendarId)}/events?sendUpdates=${sendUpdates}`;

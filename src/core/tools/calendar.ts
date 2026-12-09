@@ -18,12 +18,16 @@ import {
   type BusyBlock,
   type CalendarEvent,
   type CalendarInfo,
+  type CalendarProvider,
   type EventTime,
 } from "../capabilities/calendar";
+import { fold } from "../capabilities/music-match";
 import { AppError } from "../errors";
 import { parseExternalRef } from "../providers/refs";
+import { toRRule } from "../tasks/recurrence";
 import { sameTitle } from "../text";
 import { toLocalDateTime, zonedDateTimeToUtc } from "../time";
+import { pickOne } from "./native-common";
 
 function provider(env: ToolRunEnv) {
   return env.providers.get("calendar", env.binding);
@@ -85,6 +89,7 @@ function sortEvents(events: CalendarEvent[]): CalendarEvent[] {
 /** Existing events and explicit calendars live in the account their id names. */
 function routeByRef(ref: string | undefined) {
   if (!ref) return null;
+  if (isCalendarName(ref)) return null; // a name: the destination (or default) account holds it
   const parsed = parseExternalRef(ref);
   if (!parsed)
     throw new AppError("VALIDATION_ERROR", "Unknown calendar or event id", { recovery: "review" });
@@ -392,6 +397,25 @@ function availabilityResult(
   };
 }
 
+/** "Externo" rather than an id: the user said the calendar's name. */
+const isCalendarName = (ref: string) => !parseExternalRef(ref);
+
+/** The writable calendar the user named, in the account this call runs against. */
+async function resolveCalendar(cal: CalendarProvider, ref: string | undefined) {
+  if (!ref || !isCalendarName(ref)) return ref;
+  const writable = (await cal.listCalendars()).filter((c) => c.canWrite);
+  const wanted = fold(ref);
+  const exact = writable.filter((c) => fold(c.name) === wanted);
+  const matches = exact.length ? exact : writable.filter((c) => fold(c.name).includes(wanted));
+  if (!matches.length)
+    throw new AppError(
+      "NOT_FOUND",
+      `No writable calendar called "${ref}". Calendars here: ${writable.map((c) => c.name).join("; ")}.`,
+      { recovery: "review" },
+    );
+  return pickOne(matches, ref, "calendar", (c) => c.name).id;
+}
+
 /** Creating: the event, plus the confirmation that a second identical one is really wanted. */
 const createEventToolInput = createEventInput.extend({
   allowDuplicate: z
@@ -405,7 +429,7 @@ export const createEventTool: ToolDefinition = {
   capability: "calendar",
   operation: "createEvent",
   description:
-    "Create a calendar event. The title says what it is, as the user meant it, written cleanly: from a voice transcript apply spelling and dictated punctuation instead of copying them, and leave out request words and what has its own field (the date, the place, the people invited). Times are local (YYYY-MM-DDTHH:mm) in the user's timezone; use a date for all-day events. Only add attendees the user explicitly named — inviting people requires the user's approval. Set `destination` or `calendar` only when the user says which account or calendar.",
+    'Create a calendar event. The title says what it is, as the user meant it, written cleanly: from a voice transcript apply spelling and dictated punctuation instead of copying them, and leave out request words and what has its own field (the date, the place, the people invited). Times are local (YYYY-MM-DDTHH:mm) in the user\'s timezone; use a date for all-day events. Only add attendees the user explicitly named — inviting people requires the user\'s approval. Set `destination` (the account) and/or `calendar` (the calendar\'s name, e.g. "Externo") only when the user says which account or calendar. For a repeating event ("todos los miércoles") set `repeat` — recurrence is supported.',
   input: createEventToolInput,
   route: (input) => routeByRef(createEventToolInput.parse(input).calendar),
   async assess(input) {
@@ -426,6 +450,7 @@ export const createEventTool: ToolDefinition = {
     const tz = env.ctx.timezone;
     const times = withRange(() => resolveEventTimes(e.start, e.end, e.durationMinutes, tz));
     const cal = provider(env);
+    const calendarId = await resolveCalendar(cal, e.calendar);
     const span = { start: eventTimeToUtc(times.start, tz), end: eventTimeToUtc(times.end, tz) };
     // The same event again (a repeated request, a retry): ask, never stack copies (ADR-139).
     if (!allowDuplicate) {
@@ -450,10 +475,11 @@ export const createEventTool: ToolDefinition = {
         title: e.title,
         ...times,
         timezone: tz,
-        calendarId: e.calendar,
+        calendarId,
         attendees: e.attendees ?? [],
         location: e.location,
         description: e.description,
+        recurrence: e.repeat ? toRRule(e.repeat) : undefined,
       },
       { idempotencyKey: env.actionId ?? null },
     );

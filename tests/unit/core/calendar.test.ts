@@ -83,7 +83,20 @@ class FakeCalendar implements CalendarProvider {
     private readonly existing: CalendarEvent[] = [],
   ) {}
   async listCalendars() {
-    return [];
+    const cal = (id: string, name: string, canWrite = true) => ({
+      id: makeExternalRef(this.connectionId, "cal", id),
+      name,
+      primary: id === "primary",
+      canWrite,
+      timezone: null,
+      provenance: {
+        providerKey: "google" as const,
+        connectionId: this.connectionId,
+        externalId: id,
+        source: this.source,
+      },
+    });
+    return [cal("primary", this.source), cal("ext", "Externo"), cal("hol", "Feriados", false)];
   }
   async listEvents() {
     return this.existing;
@@ -223,6 +236,33 @@ describe("calendar tools", () => {
       },
     ]);
     expect(northwind.created).toHaveLength(0);
+  });
+
+  it("creates a repeating event in the calendar the user named", async () => {
+    const { ports, personal } = setup();
+    const out = await executeToolCall(ports, makeCtx(), {
+      name: "calendar.createEvent",
+      args: {
+        title: "Cande - Clase de HIIT",
+        start: "2026-12-09T08:00",
+        calendar: "externo",
+        repeat: { freq: "weekly", days: ["we"] },
+      },
+    });
+    expect(out.status).toBe("succeeded");
+    expect(personal.created).toMatchObject([
+      { calendarId: makeExternalRef(PERSONAL, "cal", "ext"), recurrence: "FREQ=WEEKLY;BYDAY=WE" },
+    ]);
+  });
+
+  it("says which calendars exist when the named one isn't writable here", async () => {
+    const { ports, personal } = setup();
+    const out = await executeToolCall(ports, makeCtx(), {
+      name: "calendar.createEvent",
+      args: { title: "X", start: "2026-12-09T08:00", calendar: "Feriados" },
+    });
+    expect(out).toMatchObject({ status: "failed", error: { code: "NOT_FOUND" } });
+    expect(personal.created).toHaveLength(0);
   });
 
   it("requires approval before inviting other people", async () => {
