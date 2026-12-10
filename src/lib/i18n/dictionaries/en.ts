@@ -4313,6 +4313,10 @@ export const en = {
   shortcuts: {
     title: "Shortcuts",
     subtitle: "Your phrases for what ELISE already does.",
+    desktopKey: "Keyboard shortcut to talk to her",
+    desktopKeyHint:
+      "In ELISE Desktop: Ctrl+Shift+Space from any app. Change or turn it off in Settings › ELISE Desktop.",
+    desktopKeyOpen: "Set up",
     hint: "Say or type the phrase at Home. A question that merely contains it doesn't trigger it.",
     emptyTitle: "Your own phrases for ELISE",
     empty: "For example: say “Let's go” and ELISE shows your day.",

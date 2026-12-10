@@ -4347,6 +4347,10 @@ export const es: Dictionary = {
   shortcuts: {
     title: "Atajos",
     subtitle: "Tus frases para lo que ELISE ya hace.",
+    desktopKey: "Atajo de teclado para hablarle",
+    desktopKeyHint:
+      "En ELISE Desktop: Ctrl+Shift+Espacio desde cualquier programa. Se cambia o se apaga en Ajustes › ELISE Desktop.",
+    desktopKeyOpen: "Configurar",
     hint: "Decí o escribí la frase en Inicio. Una pregunta que solo la contiene no la dispara.",
     emptyTitle: "Tus propias frases para ELISE",
     empty: "Por ejemplo: decís «Arrancamos» y ELISE te muestra el día.",

@@ -39,6 +39,7 @@ import {
   wake,
   wakeControl,
   wakeStatus,
+  shortcutLabel,
   watchSystem,
 } from "./wake";
 import { closeWakeOrb, updateWakeOrb, wakeOrb, watchDisplays } from "./wake-orb";
@@ -292,6 +293,16 @@ function broadcast(channel: string, value: unknown) {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send(channel, value);
 }
 
+/** ADR-143: the voice shortcut (or its tray item) opens or ends a conversation in the window. */
+function talk() {
+  log("desktop_shortcut_used");
+  if (!window || window.isDestroyed()) window = createWindow("/", { hidden: true });
+  const w = window;
+  if (w.webContents.isLoading())
+    w.webContents.once("did-finish-load", () => w.webContents.send(EVENTS.voiceShortcut));
+  else w.webContents.send(EVENTS.voiceShortcut);
+}
+
 function refreshTray() {
   if (!tray) return;
   const w = words();
@@ -324,6 +335,17 @@ function refreshTray() {
       { label: c.cloud === "online" ? `● ${w.connected}` : `○ ${w.cloudOffline}`, enabled: false },
       { type: "separator" },
       { label: w.open, click: () => showWindow() },
+      // ADR-143: the shortcut, shown where people look for it, and a click does the same.
+      {
+        label: w.talk(
+          wc.shortcut === "off"
+            ? null
+            : shortcutLabel(loadState().preferences.voiceShortcut ?? "", w.spaceKey),
+          wc.shortcut === "taken",
+        ),
+        click: talk,
+      },
+      { label: w.shortcutSettings, click: () => showWindow("/settings/desktop") },
       ...listen,
       ...(home ? [{ label: w.home(home), click: () => showWindow("/my-elise/home") }] : []),
       ready
@@ -444,15 +466,7 @@ async function main() {
   // "ELISE, mostrate" (ADR-104): asked for out loud while another app is in front.
   // ADR-143: the global voice shortcut opens (or ends) a conversation in the window, which is
   // created hidden if there is none — the same way an alarm reaches it.
-  const shortcut = () =>
-    applyVoiceShortcut(() => {
-      log("desktop_shortcut_used");
-      if (!window || window.isDestroyed()) window = createWindow("/", { hidden: true });
-      const w = window;
-      if (w.webContents.isLoading())
-        w.webContents.once("did-finish-load", () => w.webContents.send(EVENTS.voiceShortcut));
-      else w.webContents.send(EVENTS.voiceShortcut);
-    });
+  const shortcut = () => applyVoiceShortcut(talk);
   registerIpc(host, applyLoginItem, (path) => showWindow(path, { raise: true }), shortcut);
   shortcut();
   watchSystem();

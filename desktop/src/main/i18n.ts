@@ -31,6 +31,14 @@ const ES = {
               : s === "model_failed"
                 ? "○ Detector no disponible"
                 : "○ Preparando escucha…",
+  talk: (key: string | null, taken: boolean) =>
+    !key
+      ? "Hablar con ELISE"
+      : taken
+        ? `Hablar con ELISE (${key} ocupado)`
+        : `Hablar con ELISE (${key})`,
+  shortcutSettings: "Cambiar atajo de voz…",
+  spaceKey: "Espacio",
   quit: "Salir de ELISE",
   crashed: "La interfaz de ELISE se detuvo varias veces. Tus datos están a salvo.",
   retry: "Reintentar",
@@ -64,6 +72,10 @@ const EN: typeof ES = {
               : s === "model_failed"
                 ? "○ Detector unavailable"
                 : "○ Getting ready to listen…",
+  talk: (key: string | null, taken: boolean) =>
+    !key ? "Talk to ELISE" : taken ? `Talk to ELISE (${key} in use)` : `Talk to ELISE (${key})`,
+  shortcutSettings: "Change voice shortcut…",
+  spaceKey: "Space",
   quit: "Quit ELISE",
   crashed: "ELISE's interface stopped several times. Your data is safe.",
   retry: "Retry",

@@ -31,7 +31,12 @@ export function wakeControl(): WakeControl {
  * ADR-143: the global voice shortcut. Registered in the main process (it works from any app);
  * a press goes to the window, where the voice session lives.
  */
+let shortcutRetry: ReturnType<typeof setTimeout> | null = null;
+const SHORTCUT_RETRY_MS = 15_000;
+
 export function applyVoiceShortcut(onPress: () => void) {
+  if (shortcutRetry) clearTimeout(shortcutRetry);
+  shortcutRetry = null;
   globalShortcut.unregisterAll();
   const key = loadState().preferences.voiceShortcut;
   let ok = true;
@@ -41,11 +46,20 @@ export function applyVoiceShortcut(onPress: () => void) {
     } catch {
       ok = false;
     }
-    if (!ok) log("desktop_shortcut_taken", { key });
   }
-  shortcut = !key ? "off" : ok ? "on" : "taken";
+  const next = !key ? "off" : ok ? "on" : "taken";
+  if (next !== shortcut) log("desktop_shortcut_status", { status: next });
+  shortcut = next;
+  // Held only for a moment (by the installer, or an app starting with Windows) at the first
+  // try: it keeps trying, quietly, until it's free or the person picks another.
+  if (next === "taken")
+    shortcutRetry = setTimeout(() => applyVoiceShortcut(onPress), SHORTCUT_RETRY_MS);
   publish();
 }
+
+/** "CommandOrControl+Shift+Space" → "Ctrl+Shift+Espacio", as printed on the keys. */
+export const shortcutLabel = (key: string, space: string) =>
+  key.replace("CommandOrControl", "Ctrl").replace("Space", space);
 
 export const wakeStatus = () => status;
 
