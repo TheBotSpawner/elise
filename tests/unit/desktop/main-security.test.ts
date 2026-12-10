@@ -86,6 +86,7 @@ beforeAll(() => {
     host as never,
     () => undefined,
     () => undefined,
+    () => undefined,
   );
 });
 
@@ -181,7 +182,18 @@ describe("local state", () => {
       wakeChime: true,
       wakeOrb: true,
       wakeOrbCorner: "bottom-right",
+      // ADR-143: the voice shortcut arrives on with the update.
+      voiceShortcut: "CommandOrControl+Shift+Space",
     });
+    // Off stays off; a combination that isn't offered goes back to the default.
+    expect(
+      migrateState({ installationId: id, preferences: { voiceShortcut: null } }).preferences
+        .voiceShortcut,
+    ).toBeNull();
+    expect(
+      migrateState({ installationId: id, preferences: { voiceShortcut: "Ctrl+Q" } as never })
+        .preferences.voiceShortcut,
+    ).toBe("CommandOrControl+Shift+Space");
     // A corner that isn't one goes back to the default (ADR-102).
     expect(
       migrateState({ installationId: id, preferences: { wakeOrbCorner: "middle" } }).preferences

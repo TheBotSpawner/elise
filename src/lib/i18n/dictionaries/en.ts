@@ -5122,6 +5122,12 @@ It leaves History and ELISE stops remembering it, as whenever you delete a conve
         "top-left": "Top left",
       },
       wakeWordName: "Wake word: ELISE",
+      voiceShortcut: "Shortcut to talk to ELISE",
+      voiceShortcutHint:
+        "From any app: press it and speak. Press it again to end the conversation.",
+      voiceShortcutTaken: "Another app already uses that combination: choose another.",
+      voiceShortcutOff: "Off",
+      spaceKey: "Space",
       pause: "Pause listening",
       resume: "Resume listening",
       continuousNote:

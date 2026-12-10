@@ -53,6 +53,7 @@ export const EVENTS = {
   wake: "elise:on-wake",
   /** The person tapped the corner Orb: end the background conversation. */
   voiceEnd: "elise:on-voice-end",
+  voiceShortcut: "elise:on-voice-shortcut",
   /** A kept alarm is due: ring it (ADR-100). */
   alarmFire: "elise:on-alarm-fire",
 } as const;

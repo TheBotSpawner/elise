@@ -1,6 +1,7 @@
+import type { WakeLook } from "@/core/platform/platform";
 import { DUCK_FACTOR } from "@/core/voice/delivery";
 import { StreamResampler } from "@/core/voice/resample";
-import { secondLook, WakeArbiter, type WakeDecision } from "@/core/voice/wake-arbiter";
+import { judgeLook, WakeArbiter, type WakeDecision } from "@/core/voice/wake-arbiter";
 import {
   EndOfSpeech,
   wakeGate,
@@ -110,6 +111,8 @@ type StartOptions = Parameters<WakeDetector["start"]>[0];
 
 export class VoskWakeDetector implements WakeDetector {
   state: DetectorState = "stopped";
+  /** ADR-143: how the last candidate passed the second look (logged as a kind). */
+  lastLook: WakeLook = "skipped";
   private stream: MediaStream | null = null;
   /** Only when the platform has no track processor: a context at the device's own rate. */
   private ctx: AudioContext | null = null;
@@ -136,7 +139,7 @@ export class VoskWakeDetector implements WakeDetector {
   private looking: { id: string; captured: WakeCapture | null } | null = null;
   private looker: {
     rec: VoskRecognizer;
-    answer: ((words: Parameters<typeof secondLook>[0]) => void) | null;
+    answer: ((words: Parameters<typeof judgeLook>[0]) => void) | null;
   } | null = null;
   private generation = 0;
   private stats = { frames: 0, sum: 0, peak: 0, clipped: 0, gated: 0 };
@@ -353,12 +356,13 @@ export class VoskWakeDetector implements WakeDetector {
     // Over her reply the audio opens with her own voice, not the word: that call is checked by
     // its transcription, as before (ADR-109).
     const look = opts.overReply?.()
-      ? Promise.resolve(true)
+      ? Promise.resolve<WakeLook>("skipped")
       : this.secondLook(concat(this.pre.slice(0, LOOK_FRAMES)));
-    void look.then((call) => {
+    void look.then((verdict) => {
       if (this.looking !== looking) return; // Held, stopped or restarted meanwhile.
       this.looking = null;
-      if (!call) {
+      this.lastLook = verdict;
+      if (verdict === "not_name") {
         logSound("wake:candidate", `${id} second look: not the name`);
         this.post = null;
         this.pre = [];
@@ -377,9 +381,9 @@ export class VoskWakeDetector implements WakeDetector {
    * ADR-141: the candidate's audio, decoded again with the whole vocabulary. Fails open (a
    * call): a busy or broken worker must not make her deaf.
    */
-  private secondLook(audio: Float32Array): Promise<boolean> {
+  private secondLook(audio: Float32Array): Promise<WakeLook> {
     const m = this.resumeWith?.m;
-    if (!m) return Promise.resolve(true);
+    if (!m) return Promise.resolve("skipped");
     return new Promise((resolve) => {
       try {
         // One whole-vocabulary recognizer, created once (that costs more than a look): a final
@@ -396,18 +400,18 @@ export class VoskWakeDetector implements WakeDetector {
           logSound("wake:candidate", "second look timed out");
           // A late answer must not reach the next look: a fresh recognizer next time.
           this.dropLooker();
-          resolve(true);
+          resolve("skipped");
         }, LOOK_TIMEOUT_MS);
         looker.answer = (words) => {
           clearTimeout(timer);
           looker.answer = null;
-          resolve(secondLook(words));
+          resolve(judgeLook(words));
         };
         looker.rec.accept(audio, RATE);
         looker.rec.finish();
       } catch {
         this.dropLooker();
-        resolve(true);
+        resolve("skipped");
       }
     });
   }

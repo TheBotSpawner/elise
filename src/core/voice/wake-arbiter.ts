@@ -1,3 +1,5 @@
+import type { WakeLook } from "../platform/platform";
+
 /**
  * Which recognizer hints are a real "ELISE" (ADR-108). The local recognizer (Vosk, ADR-095)
  * reports partial guesses while someone speaks and a final result with word times and
@@ -215,18 +217,44 @@ export class WakeArbiter {
  * name-like guess ("elis", "hélice", "dice"), a near word as itself, confidently. The words are
  * judged here; nothing is kept.
  */
-/** Whole-vocabulary spellings measured for a spoken "ELISE" (wake-eval corpus). */
-const SOUNDS_LIKE_THE_NAME = new Set(["elis", "ellis", "ennis", "elíseos", "hélice"]);
+/**
+ * ADR-143: the call must *sound like the name*, not merely "not be another word". Measured on
+ * the wake-eval corpus, a spoken "ELISE" comes out as one name-like word ("elis", "hélice",
+ * "ellis", "liz") or as two short syllables that together are the name ("el hice", "en dice",
+ * "el iris"). Conversation comes out as ordinary words, confidently: rejected, short ones too.
+ */
+const SOUNDS_LIKE_THE_NAME = new Set([
+  "elis",
+  "ellis",
+  "ennis",
+  "elíseos",
+  "hélice",
+  "elisa",
+  "liz",
+  "lis",
+  "feliz",
+  "dennis",
+  "iris",
+  "hice",
+  "dice",
+]);
+/** "el hice", "en liz": the name split in two. */
+const NAME_HEAD = new Set(["el", "él", "en"]);
+const NAME_TAIL = new Set(["hice", "dice", "liz", "lis", "iris", "mis", "irse", "y"]);
 /** Other names it is mistaken for: a different person, whatever the confidence. */
 const OTHER_NAMES = new Set(["alice", "alix", "alex", "alvis", "anís", "alicia", "elena"]);
-/** A first word this sure, and this long, is a real word, not the name. */
-const SURE = 0.8;
-const LONG = 5;
+/** Below this the decoder is only guessing: no evidence against the call. */
+const DOUBTFUL = 0.6;
 
-export function secondLook(words: readonly Pick<WakeWord, "word" | "conf">[]): boolean {
-  const first = words[0];
-  if (!first) return true; // Nothing recognizable: no evidence against the call.
-  if (OTHER_NAMES.has(first.word)) return false;
-  if (SOUNDS_LIKE_THE_NAME.has(first.word)) return true;
-  return !(first.conf >= SURE && [...first.word].length >= LONG);
+/** Why the second look let a candidate through, or "not_name" (logged as a kind, never words). */
+export function judgeLook(words: readonly Pick<WakeWord, "word" | "conf">[]): WakeLook {
+  const [first, second] = words;
+  if (!first) return "silent"; // Nothing recognizable: no evidence against the call.
+  if (OTHER_NAMES.has(first.word)) return "not_name";
+  if (SOUNDS_LIKE_THE_NAME.has(first.word)) return "name";
+  if (NAME_HEAD.has(first.word) && (!second || NAME_TAIL.has(second.word))) return "split";
+  return first.conf < DOUBTFUL ? "doubtful" : "not_name";
 }
+
+export const secondLook = (words: readonly Pick<WakeWord, "word" | "conf">[]) =>
+  judgeLook(words) !== "not_name";

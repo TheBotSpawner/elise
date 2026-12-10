@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { StreamResampler } from "@/core/voice/resample";
-import { secondLook, WAKE_POLICIES, WakeArbiter, type WakeWord } from "@/core/voice/wake-arbiter";
+import {
+  judgeLook,
+  secondLook,
+  WAKE_POLICIES,
+  WakeArbiter,
+  type WakeWord,
+} from "@/core/voice/wake-arbiter";
 import { wakeGate } from "@/core/voice/wake-detector";
 
 const TOKENS = ["elise", "elis"];
@@ -167,11 +173,17 @@ describe("second look (ADR-141)", () => {
   it("another name is another person", () => {
     expect(secondLook([w("alice", 0.4), w("esta", 0.5)])).toBe(false);
   });
-  it("the name's own guesses, doubtful words, short words and silence are a call", () => {
-    expect(secondLook([w("hélice", 0.5), w("que", 1)])).toBe(true);
-    expect(secondLook([w("ellis", 0.96)])).toBe(true);
-    expect(secondLook([w("el", 0.9), w("hice", 0.5)])).toBe(true);
-    expect(secondLook([w("realice", 0.6)])).toBe(true);
-    expect(secondLook([])).toBe(true);
+  it("the name's own guesses, the name split in two, doubtful words and silence are a call", () => {
+    expect(judgeLook([w("hélice", 0.5), w("que", 1)])).toBe("name");
+    expect(judgeLook([w("ellis", 0.96)])).toBe("name");
+    expect(judgeLook([w("el", 0.9), w("hice", 0.5)])).toBe("split");
+    expect(judgeLook([w("realice", 0.5)])).toBe("doubtful");
+    expect(judgeLook([])).toBe("silent");
+  });
+  it("ADR-143: ordinary conversation is not a call, short words included", () => {
+    expect(secondLook([w("que", 0.9), w("tenemos", 1)])).toBe(false);
+    expect(secondLook([w("le", 1), w("dije", 1)])).toBe(false);
+    expect(secondLook([w("el", 0.9), w("auto", 1)])).toBe(false);
+    expect(secondLook([w("realice", 0.7)])).toBe(false);
   });
 });

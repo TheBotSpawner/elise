@@ -1,4 +1,13 @@
-import { app, BrowserWindow, dialog, Menu, nativeImage, nativeTheme, Tray } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  Tray,
+} from "electron";
 import { dirname, join, resolve } from "node:path";
 
 import { HOME_RUNTIME_BUSY, progressPercent } from "@/core/home/runtime";
@@ -23,7 +32,15 @@ import {
   updates,
   updateState as currentUpdate,
 } from "./updater";
-import { applyWakeTo, setWakePaused, wake, wakeControl, wakeStatus, watchSystem } from "./wake";
+import {
+  applyVoiceShortcut,
+  applyWakeTo,
+  setWakePaused,
+  wake,
+  wakeControl,
+  wakeStatus,
+  watchSystem,
+} from "./wake";
 import { closeWakeOrb, updateWakeOrb, wakeOrb, watchDisplays } from "./wake-orb";
 import { EVENTS } from "../shared/channels";
 
@@ -331,7 +348,13 @@ function refreshOrb() {
   const w = window && !window.isDestroyed() ? window : null;
   const inUse = Boolean(w?.isVisible() && !w.isMinimized() && w.isFocused());
   const p = loadState().preferences;
-  updateWakeOrb(wakeStatus(), wakeControl().enabled && p.wakeOrb, inUse, p.wakeOrbCorner);
+  const wc = wakeControl();
+  updateWakeOrb(
+    wakeStatus(),
+    (wc.enabled || wc.shortcut === "on") && p.wakeOrb,
+    inUse,
+    p.wakeOrbCorner,
+  );
 }
 
 function quit() {
@@ -419,7 +442,19 @@ async function main() {
   handleAppProtocol(RENDERER_DIR, DEV_URL, wakeModelDir());
   host.start();
   // "ELISE, mostrate" (ADR-104): asked for out loud while another app is in front.
-  registerIpc(host, applyLoginItem, (path) => showWindow(path, { raise: true }));
+  // ADR-143: the global voice shortcut opens (or ends) a conversation in the window, which is
+  // created hidden if there is none — the same way an alarm reaches it.
+  const shortcut = () =>
+    applyVoiceShortcut(() => {
+      log("desktop_shortcut_used");
+      if (!window || window.isDestroyed()) window = createWindow("/", { hidden: true });
+      const w = window;
+      if (w.webContents.isLoading())
+        w.webContents.once("did-finish-load", () => w.webContents.send(EVENTS.voiceShortcut));
+      else w.webContents.send(EVENTS.voiceShortcut);
+    });
+  registerIpc(host, applyLoginItem, (path) => showWindow(path, { raise: true }), shortcut);
+  shortcut();
   watchSystem();
   watchDisplays();
   // A tap on the corner Orb ends the background conversation (the session lives in the window).
@@ -491,6 +526,7 @@ async function main() {
   app.on("window-all-closed", () => {
     if (!loadState().preferences.keepInBackground) quit();
   });
+  app.on("will-quit", () => globalShortcut.unregisterAll());
   let stopped = false;
   app.on("before-quit", (e) => {
     quitting = true;

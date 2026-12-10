@@ -15,7 +15,9 @@ import {
   type PlatformCapability,
   VOICE_ORB_STATES,
   WAKE_ORB_CORNERS,
+  WAKE_LOOKS,
   WAKE_OUTCOMES,
+  VOICE_SHORTCUTS,
 } from "@/core/platform/platform";
 
 import { alarmItemsSchema, scheduleAlarms } from "./alarms";
@@ -58,6 +60,7 @@ const wakeOutcomeSchema = z
     speechAfter: z.boolean(),
     transcribeMs: count.nullable(),
     remainderWords: count.int().nullable(),
+    look: z.enum(WAKE_LOOKS).optional(),
   })
   .strict();
 
@@ -81,6 +84,7 @@ const prefsSchema = z
     wakeChime: z.boolean(),
     wakeOrb: z.boolean(),
     wakeOrbCorner: z.enum(WAKE_ORB_CORNERS),
+    voiceShortcut: z.enum(VOICE_SHORTCUTS).nullable(),
   })
   .partial()
   .strict();
@@ -172,6 +176,7 @@ export function registerIpc(
   host: RuntimeHost,
   applyLoginItem: () => void,
   showApp: (path?: string) => void,
+  onShortcutChanged: () => void,
 ) {
   const handle = <A extends unknown[]>(channel: string, fn: (...args: A) => unknown) =>
     ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]) => {
@@ -213,6 +218,10 @@ export function registerIpc(
     )
       wakePreferenceChanged();
     if (p.wakeWord !== undefined) log("desktop_wake_preference", { on: p.wakeWord });
+    if (p.voiceShortcut !== undefined) {
+      onShortcutChanged();
+      log("desktop_shortcut_preference", { key: p.voiceShortcut });
+    }
     return loadState().preferences;
   });
   // ADR-095: the wake word's control and reports — states only, never audio.

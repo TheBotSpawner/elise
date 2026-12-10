@@ -107,10 +107,24 @@ export interface DesktopPreferences {
   wakeOrb: boolean;
   /** ADR-102: which corner of the screen in use it shows in. */
   wakeOrbCorner: WakeOrbCorner;
+  /**
+   * ADR-143: a global key combination that opens a voice conversation from any app (and ends
+   * one that's open). On by default; null turns it off. Independent of the wake word.
+   */
+  voiceShortcut: VoiceShortcut | null;
 }
 
 export const WAKE_ORB_CORNERS = ["bottom-right", "bottom-left", "top-right", "top-left"] as const;
 export type WakeOrbCorner = (typeof WAKE_ORB_CORNERS)[number];
+
+/** ADR-143: the offered combinations (Electron accelerators). The first is the default. */
+export const VOICE_SHORTCUTS = [
+  "CommandOrControl+Shift+Space",
+  "CommandOrControl+Alt+Space",
+  "Alt+Space",
+  "F9",
+] as const;
+export type VoiceShortcut = (typeof VOICE_SHORTCUTS)[number];
 
 /**
  * Whether this computer should be listening for "ELISE" now (main → renderer): the person's
@@ -122,6 +136,8 @@ export interface WakeControl {
   /** The screen is locked or the computer is going to sleep: never listen then. */
   suspended: boolean;
   chime: boolean;
+  /** ADR-143: the voice shortcut — "taken" when another app already holds that combination. */
+  shortcut: "off" | "on" | "taken";
 }
 
 /** What the listener is doing (renderer → main), for the tray and settings — never audio. */
@@ -168,7 +184,13 @@ export interface WakeOutcome {
   transcribeMs: number | null;
   /** Words after "ELISE" (a count, never the words). */
   remainderWords: number | null;
+  /** ADR-143: why the second look let it through (a kind, never the words). */
+  look?: WakeLook;
 }
+
+/** ADR-143: how the second look judged a candidate. "not_name" never reaches the Orb. */
+export const WAKE_LOOKS = ["name", "split", "doubtful", "silent", "skipped", "not_name"] as const;
+export type WakeLook = (typeof WAKE_LOOKS)[number];
 
 export interface DesktopSession {
   signedIn: boolean;
@@ -285,6 +307,8 @@ export interface EliseDesktopBridge {
   onWakeControl(listener: (c: WakeControl) => void): () => void;
   /** The corner Orb was tapped: end the background conversation. */
   onVoiceEnd?(listener: () => void): () => void;
+  /** ADR-143: the global voice shortcut was pressed. */
+  onVoiceShortcut?(listener: () => void): () => void;
   setWakePaused(paused: boolean): Promise<WakeControl>;
   reportWake(status: WakeReport): Promise<void>;
   /** What a background conversation is doing, for the corner Orb (ADR-095). Never words. */

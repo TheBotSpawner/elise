@@ -173,8 +173,9 @@ describe("wake word evaluation (synthetic corpus, real model)", () => {
     expect(look.candidatesPerHour).toBeLessThan(v2.candidatesPerHour / 2);
   });
 
-  it("the second look costs at most 2 points of real calls and 0.2 s", () => {
-    expect(look.recall).toBeGreaterThanOrEqual(v2.recall - 0.02);
+  // ADR-143: the stricter rule (the call must sound like the name) spends one more point.
+  it("the second look costs at most 3 points of real calls and 0.2 s", () => {
+    expect(look.recall).toBeGreaterThanOrEqual(v2.recall - 0.03);
     expect(look.latencyP50).toBeLessThanOrEqual(v2.latencyP50 + 0.2);
     expect(look.preserved).toBe(1);
   });

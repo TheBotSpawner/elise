@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 
 import { SNAPSHOT_SCHEMA_VERSION } from "@/core/platform/links";
 import {
+  VOICE_SHORTCUTS,
   WAKE_ORB_CORNERS,
   type CachedSnapshot,
   type DesktopPreferences,
@@ -39,6 +40,8 @@ const DEFAULTS = (): DesktopState => ({
     wakeChime: true,
     wakeOrb: true,
     wakeOrbCorner: "bottom-right",
+    // ADR-143: on by default, for existing installations too (the merge below adds it).
+    voiceShortcut: VOICE_SHORTCUTS[0],
   },
   window: null,
 });
@@ -60,6 +63,8 @@ export function migrateState(raw: unknown): DesktopState {
   const preferences = { ...base.preferences, ...(r.preferences ?? {}) };
   if (!WAKE_ORB_CORNERS.includes(preferences.wakeOrbCorner))
     preferences.wakeOrbCorner = base.preferences.wakeOrbCorner;
+  if (preferences.voiceShortcut !== null && !VOICE_SHORTCUTS.includes(preferences.voiceShortcut))
+    preferences.voiceShortcut = base.preferences.voiceShortcut;
   return {
     version: STATE_VERSION,
     installationId:

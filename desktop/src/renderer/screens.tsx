@@ -15,9 +15,11 @@ import type {
   DesktopPreferences,
   DesktopUpdateState,
   HomeHubLocalState,
+  VoiceShortcut,
+  WakeControl,
   WakeOrbCorner,
 } from "@/core/platform/platform";
-import { WAKE_ORB_CORNERS } from "@/core/platform/platform";
+import { VOICE_SHORTCUTS, WAKE_ORB_CORNERS } from "@/core/platform/platform";
 import { getDictionary } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -314,6 +316,10 @@ export class RecoveryBoundary extends Component<
  * "ELISE" in the background (ADR-095): this computer's own setting, turned on only with the
  * person's informed consent; its real state (never a hopeful one), a pause, and the sound.
  */
+/** "CommandOrControl+Shift+Space" → "Ctrl+Shift+Espacio" (the keys as printed on Windows). */
+const shortcutLabel = (k: VoiceShortcut, space: string) =>
+  k.replace("CommandOrControl", "Ctrl").replace("Space", space);
+
 function WakeSettings({
   prefs,
   onChange,
@@ -326,11 +332,14 @@ function WakeSettings({
   const confirm = useConfirm();
   const status = useWakeReport();
   const [paused, setPaused] = useState(false);
+  const [shortcutTaken, setShortcutTaken] = useState(false);
   useEffect(() => {
-    void bridge()
-      .getWakeControl()
-      .then((c) => setPaused(c.paused));
-    return bridge().onWakeControl((c) => setPaused(c.paused));
+    const apply = (c: WakeControl) => {
+      setPaused(c.paused);
+      setShortcutTaken(c.shortcut === "taken");
+    };
+    void bridge().getWakeControl().then(apply);
+    return bridge().onWakeControl(apply);
   }, []);
   const row =
     "flex items-center justify-between gap-4 border-b border-border py-3.5 last:border-b-0";
@@ -352,6 +361,37 @@ function WakeSettings({
     <section className="mb-4 flex flex-col gap-2">
       <h2 className="px-1 type-label text-faint">{s.voiceTitle}</h2>
       <div className="rounded-2xl border border-border bg-surface px-4">
+        {/* ADR-143: the shortcut, on by default — the sure way to call her. */}
+        <label className={row}>
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[14px]">{s.voiceShortcut}</span>
+            <span
+              className={cn("text-[12.5px]", shortcutTaken ? "text-danger-text" : "text-muted")}
+            >
+              {shortcutTaken ? s.voiceShortcutTaken : s.voiceShortcutHint}
+            </span>
+          </span>
+          <Select
+            value={prefs.voiceShortcut ?? "off"}
+            className="h-9 w-auto"
+            aria-label={s.voiceShortcut}
+            onChange={async (e) =>
+              onChange(
+                await bridge().setPreferences({
+                  voiceShortcut:
+                    e.target.value === "off" ? null : (e.target.value as VoiceShortcut),
+                }),
+              )
+            }
+          >
+            {VOICE_SHORTCUTS.map((k) => (
+              <option key={k} value={k}>
+                {shortcutLabel(k, s.spaceKey)}
+              </option>
+            ))}
+            <option value="off">{s.voiceShortcutOff}</option>
+          </Select>
+        </label>
         <label className={row}>
           <span className="flex flex-col">
             <span className="text-[14px]">{s.wakeWord}</span>

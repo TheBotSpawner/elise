@@ -5166,6 +5166,12 @@ Se elimina del Historial y ELISE deja de recordarla, igual que siempre que borr�
         "top-left": "Arriba a la izquierda",
       },
       wakeWordName: "Palabra de activación: ELISE",
+      voiceShortcut: "Atajo para hablarle a ELISE",
+      voiceShortcutHint:
+        "Desde cualquier programa: apretalo y hablá. Apretalo de nuevo para terminar la conversación.",
+      voiceShortcutTaken: "Otro programa ya usa esa combinación: elegí otra.",
+      voiceShortcutOff: "Desactivado",
+      spaceKey: "Espacio",
       pause: "Pausar escucha",
       resume: "Reanudar escucha",
       continuousNote:

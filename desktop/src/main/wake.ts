@@ -1,4 +1,4 @@
-import { app, BrowserWindow, powerMonitor } from "electron";
+import { app, BrowserWindow, globalShortcut, powerMonitor } from "electron";
 import { EventEmitter } from "node:events";
 
 import type { WakeControl, WakeReport } from "@/core/platform/platform";
@@ -20,10 +20,31 @@ export const wake = new EventEmitter();
 let paused = false;
 let suspended = false;
 let status: WakeReport = "off";
+let shortcut: WakeControl["shortcut"] = "off";
 
 export function wakeControl(): WakeControl {
   const p = loadState().preferences;
-  return { enabled: p.wakeWord, paused, suspended, chime: p.wakeChime };
+  return { enabled: p.wakeWord, paused, suspended, chime: p.wakeChime, shortcut };
+}
+
+/**
+ * ADR-143: the global voice shortcut. Registered in the main process (it works from any app);
+ * a press goes to the window, where the voice session lives.
+ */
+export function applyVoiceShortcut(onPress: () => void) {
+  globalShortcut.unregisterAll();
+  const key = loadState().preferences.voiceShortcut;
+  let ok = true;
+  if (key) {
+    try {
+      ok = globalShortcut.register(key, onPress);
+    } catch {
+      ok = false;
+    }
+    if (!ok) log("desktop_shortcut_taken", { key });
+  }
+  shortcut = !key ? "off" : ok ? "on" : "taken";
+  publish();
 }
 
 export const wakeStatus = () => status;
@@ -35,7 +56,8 @@ function publish() {
     if (isWakeOrbWindow(w)) continue;
     w.webContents.send(EVENTS.wake, c);
     // A hidden window that listens must keep its timers and audio running at full rate.
-    w.webContents.setBackgroundThrottling(!c.enabled);
+    // So must one the shortcut can open a conversation in (ADR-143).
+    w.webContents.setBackgroundThrottling(!c.enabled && c.shortcut !== "on");
   }
   wake.emit("change");
 }

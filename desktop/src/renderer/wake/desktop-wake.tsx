@@ -47,7 +47,13 @@ const saidOwnName = () =>
     (e) => e.kind === "segment" && /\belis/i.test(e.detail ?? ""),
   );
 
-const OFF: WakeControl = { enabled: false, paused: false, suspended: false, chime: true };
+const OFF: WakeControl = {
+  enabled: false,
+  paused: false,
+  suspended: false,
+  chime: true,
+  shortcut: "off",
+};
 
 /**
  * One output for ELISE's own short sounds (ADR-108): a context per chime opened and closed an
@@ -266,6 +272,7 @@ export function DesktopWake({ children }: { children: ReactNode }) {
               speechAfter: false,
               transcribeMs: null,
               remainderWords: null,
+              look: detector.lastLook,
             };
             if (interrupting && saidOwnName()) {
               logSound("wake:candidate", "own name in her reply, ignored");
@@ -288,6 +295,7 @@ export function DesktopWake({ children }: { children: ReactNode }) {
             void window.eliseDesktop
               ?.reportWakeOutcome?.({
                 outcome: "second_look",
+                look: "not_name",
                 guarded: d.guarded,
                 confidence: d.confidence,
                 seconds: 0,
@@ -455,12 +463,23 @@ export function DesktopWake({ children }: { children: ReactNode }) {
       detector.hold();
       finishHandOff();
     });
+    // ADR-143: the global shortcut. A press is an unambiguous call: no second look, no
+    // transcription to confirm it. Pressed during a conversation, it ends it.
+    const offShortcut = window.eliseDesktop?.onVoiceShortcut?.(() => {
+      if (handingOff) return;
+      if (!deviceMayListen(phase)) return requestVoiceEnd();
+      if (detector.state === "capturing") detector.hold(); // a word being checked yields
+      if (controlRef.current.chime) tone("wake");
+      showOrb("listening");
+      requestDeviceWake("");
+    });
     syncRef.current = sync;
     const tick = setInterval(sync, 1000);
     sync();
     return () => {
       disposed = true;
       offEnd();
+      offShortcut?.();
       offPhase();
       clearInterval(tick);
       if (retryTimer) clearTimeout(retryTimer);
@@ -471,6 +490,8 @@ export function DesktopWake({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <DeviceWakeContext.Provider value={control.enabled}>{children}</DeviceWakeContext.Provider>
+    <DeviceWakeContext.Provider value={control.enabled || control.shortcut === "on"}>
+      {children}
+    </DeviceWakeContext.Provider>
   );
 }
