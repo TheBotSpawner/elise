@@ -862,6 +862,8 @@ export const es: Dictionary = {
           `¿Eliminar “${name}” y todo su historial? No se puede deshacer. (Archivar lo conserva.)`,
         pausedUntil: (date: string) => `Pausado hasta el ${date}`,
         icon: "Ícono",
+        description: "Descripción (opcional)",
+        descriptionHint: "Por qué lo hacés, cómo, o cualquier detalle que quieras recordar",
         iconHint: "Un emoji (opcional)",
         iconInvalid: "Usá un solo emoji",
         noIcon: "Sin ícono",
@@ -1009,6 +1011,12 @@ export const es: Dictionary = {
       importCsv: "Importar CSV",
       visions: "Visiones",
       goalsHeading: "Objetivos",
+      groupBy: "Agrupar",
+      groups: { vision: "Visión", area: "Área", status: "Estado", none: "Sin agrupar" },
+      noVision: "Sin visión",
+      noArea: "Sin área",
+      addGoal: "Objetivo",
+      visionEmpty: "Todavía no tiene objetivos en esta vista.",
       visionCounts: (active: number, done: number) =>
         `${active} ${active === 1 ? "activo" : "activos"} · ${done} ${done === 1 ? "logrado" : "logrados"}`,
       visionDone: (done: number, total: number) =>
@@ -2472,7 +2480,7 @@ export const es: Dictionary = {
         saveFailed: "No pudimos guardar el cambio. Volvimos al nombre anterior.",
         needsUpdate: "Esto necesita una actualización de ELISE que todavía no se instaló.",
       },
-      accounts: { title: "Cuentas" },
+      accounts: { title: "Cuentas", manage: "Administrar" },
     },
     ws: {
       tabs: {

@@ -524,6 +524,55 @@ function PeriodBar({ overview }: { overview: FinanceOverview }) {
 }
 
 /** Ingresos · Gastos · Neto, each with one line per currency (never a merged total). */
+/** The balance of every account, always in sight: the number people check most (ADR-101). */
+function AccountStrip({ overview, onOpen }: { overview: FinanceOverview; onOpen: () => void }) {
+  const { t } = useI18n();
+  const money = useMoney();
+  const balances = overview.balances;
+  if (!balances || balances.length === 0) return null;
+  return (
+    <section aria-label={t.finance.v21.accounts.title} className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <h2 className="type-label text-faint">{t.finance.v21.accounts.title}</h2>
+        <button type="button" onClick={onOpen} className="text-[12.5px] text-muted hover:text-fg">
+          {t.finance.v21.accounts.manage}
+        </button>
+      </div>
+      <ul className="no-scrollbar flex gap-2.5 overflow-x-auto">
+        {balances.map((b) => (
+          <li key={b.account.id} className="shrink-0">
+            <button
+              type="button"
+              onClick={onOpen}
+              className={cn(
+                CARD,
+                "flex min-w-40 flex-col items-start gap-1 px-4 py-3 text-left hover:bg-active",
+              )}
+            >
+              <span className="max-w-48 truncate text-[13px] text-muted">{b.account.name}</span>
+              {b.rows.length === 0 ? (
+                <span className="font-mono text-[17px] text-faint">0</span>
+              ) : (
+                b.rows.map((r) => (
+                  <span
+                    key={r.currency}
+                    className={cn(
+                      "font-mono text-[17px]",
+                      r.balance.startsWith("-") && "text-danger-text",
+                    )}
+                  >
+                    {money(r.balance, r.currency)}
+                  </span>
+                ))
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function KpiStrip({ overview }: { overview: FinanceOverview }) {
   const { t } = useI18n();
   const money = useMoney();
@@ -2205,6 +2254,7 @@ export function FinanceView({
         onSelect={(k) => set({ tab: k === "movements" ? null : k })}
         reportsHref={`/my-elise/finance/reports?${reportQuery.toString()}`}
       />
+      <AccountStrip overview={overview} onOpen={() => setManaging("accounts")} />
       <PeriodBar key={`${overview.period.from}|${overview.period.to}`} overview={overview} />
       <KpiStrip overview={overview} />
       {(s.current.excluded.pending > 0 ||

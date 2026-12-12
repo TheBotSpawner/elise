@@ -20,6 +20,7 @@ import {
   buildHabitStatsReport,
   entriesWindow,
   habitRange,
+  splitHabitIcon,
   suggestHabitIcon,
   type HabitView,
 } from "../habits/analytics";
@@ -152,7 +153,10 @@ export const createHabitTool: ToolDefinition = {
     return { summary: `Create habit “${createHabitInput.parse(raw).name}”` };
   },
   async run(raw, env) {
-    const h = createHabitInput.parse(raw);
+    const parsed = createHabitInput.parse(raw);
+    // "🏋️ Workout": the emoji is the icon, not part of the name.
+    const split = splitHabitIcon(parsed.name);
+    const h = { ...parsed, name: split.name, icon: parsed.icon ?? split.icon ?? undefined };
     const habit = await provider(env).create(
       {
         name: h.name,

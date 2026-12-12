@@ -143,6 +143,20 @@ describe("Habits analytics (ADR-053)", () => {
     expect(month.rate).toBeCloseTo(3 / ((3 * 31) / 7), 2);
   });
 
+  it("a habit begun mid-week asks its weekly target, not a fraction of it", () => {
+    const fri = "2026-10-16";
+    const once = habitStats(
+      habit({ target: 1, unit: "revisión", startDate: fri }),
+      [],
+      habitRange("week", MON),
+      fri,
+    );
+    expect(once.goal).toBe(1); // not 1 × 3/7 = 0.4
+    // Five a week begun on Friday: at most the three days left.
+    const five = habitStats(habit({ target: 5, startDate: fri }), [], habitRange("week", MON), fri);
+    expect(five.goal).toBe(3);
+  });
+
   it("specific weekdays: unscheduled days are rest, never failures", () => {
     const h = habit({ frequency: "specific_days", target: 1, preferredDays: [1, 3, 5] });
     const s = habitStats(h, [done(MON)], habitRange("week", MON), "2026-10-18");

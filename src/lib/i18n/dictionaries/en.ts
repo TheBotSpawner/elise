@@ -852,6 +852,8 @@ export const en = {
           `Delete “${name}” and all its history? This can't be undone. (Archive keeps it.)`,
         pausedUntil: (date: string) => `Paused until ${date}`,
         icon: "Icon",
+        description: "Description (optional)",
+        descriptionHint: "Why you do it, how, or any detail you want to remember",
         iconHint: "One emoji (optional)",
         iconInvalid: "Use a single emoji",
         noIcon: "No icon",
@@ -999,6 +1001,12 @@ export const en = {
       importCsv: "Import CSV",
       visions: "Visions",
       goalsHeading: "Goals",
+      groupBy: "Group",
+      groups: { vision: "Vision", area: "Area", status: "Status", none: "No grouping" },
+      noVision: "No vision",
+      noArea: "No area",
+      addGoal: "Goal",
+      visionEmpty: "No goals here in this view yet.",
       visionCounts: (active: number, done: number) => `${active} active · ${done} achieved`,
       visionDone: (done: number, total: number) =>
         `${done} of ${total} ${total === 1 ? "goal" : "goals"} completed`,
@@ -2440,7 +2448,7 @@ export const en = {
         saveFailed: "We couldn't save that change. The previous name is back.",
         needsUpdate: "This needs an ELISE update that isn't installed yet.",
       },
-      accounts: { title: "Accounts" },
+      accounts: { title: "Accounts", manage: "Manage" },
     },
     ws: {
       tabs: {

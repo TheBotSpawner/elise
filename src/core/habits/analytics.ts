@@ -143,7 +143,14 @@ export function habitStats(
   if (habit.frequency === "weekly") {
     for (let w = weekStart(range.from); w <= range.to; w = addDays(w, 7)) {
       const inRange = days.filter((d) => d.date >= w && d.date <= addDays(w, 6));
-      const share = habit.target * (inRange.filter((d) => d.scheduled).length / 7);
+      // Only the range's edges prorate a week ("1 por semana" isn't 0.4 because the habit
+      // began on Friday); a week it began in asks at most one session per day left.
+      const scheduled = inRange.filter((d) => d.scheduled).length;
+      const share = Math.min(
+        habit.target * (inRange.length / 7),
+        habit.unit ? Infinity : scheduled,
+        scheduled ? Infinity : 0,
+      );
       const elapsed =
         habit.target * (inRange.filter((d) => d.scheduled && d.date <= today).length / 7);
       const amount = inRange.reduce((s, d) => s + (habit.unit ? d.value : d.met ? 1 : 0), 0);
@@ -408,7 +415,28 @@ const ICON_WORDS: [RegExp, string][] = [
   [/llam|call|famil|amig/i, "📞"],
   [/pantalla|celular|phone|screen|redes/i, "📵"],
   [/alcohol|fumar|smok/i, "🚭"],
+  [/mensaje|message|mail|correo|respond|chat/i, "💬"],
+  [/revis|review|repas/i, "🔍"],
+  [/mejor|sistema|system|optimi|automat/i, "⚙️"],
+  [/trabaj|work|proyecto|project|foco|focus/i, "💼"],
+  [/gratitud|gratitude|agradec/i, "🙏"],
+  [/oraci|rez|pray/i, "🙏"],
+  [/piel|skin|dient|teeth|higien/i, "🪥"],
+  [/perro|dog|mascota|pet/i, "🐕"],
+  [/planta|plant|jard/i, "🪴"],
 ];
+
+/**
+ * A habit as people named it, its leading emoji apart: "🏋️ Workout" → { icon: "🏋️", name:
+ * "Workout" }. The emoji belongs in the icon (shown once), not in the name.
+ */
+export function splitHabitIcon(name: string): { icon: string | null; name: string } {
+  const m =
+    /^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*)\s*(.+)$/u.exec(
+      name.trim(),
+    );
+  return m ? { icon: m[1]!, name: m[2]!.trim() } : { icon: null, name: name.trim() };
+}
 
 export function suggestHabitIcon(name: string): string | null {
   return ICON_WORDS.find(([re]) => re.test(name))?.[1] ?? null;

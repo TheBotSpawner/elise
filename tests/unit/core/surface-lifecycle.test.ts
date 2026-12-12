@@ -309,3 +309,29 @@ describe("safety", () => {
     expect(optimisticComplete(t, "missing", "a")).toEqual(t);
   });
 });
+
+describe("habits created in one turn", () => {
+  it("join one Surface instead of a card per habit", () => {
+    const session = new WorkspaceSession(
+      fakeAuth(),
+      { kind: "conversation", id: "c" },
+      emptyWorkspace(),
+    );
+    const created = (h: Habit): ToolCallOutcome => ({
+      status: "succeeded",
+      output: {},
+      display: { kind: "habits", progress: [habitProgress(h, [], TODAY)] },
+      actionId: null,
+      providerLabel: "elise_native",
+    });
+    const first = session.present("habits.create", "call-1", created(habit("h1", "Workout")));
+    const second = session.present("habits.create", "call-2", created(habit("h2", "Read")));
+    const third = session.present("habits.create", "call-3", created(habit("h3", "Meditate")));
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
+    const shown = session.state().surfaces;
+    expect(shown).toHaveLength(1);
+    const text = JSON.stringify(shown[0]!.payload);
+    for (const name of ["Workout", "Read", "Meditate"]) expect(text).toContain(name);
+  });
+});

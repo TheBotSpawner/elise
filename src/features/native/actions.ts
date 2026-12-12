@@ -10,6 +10,7 @@ import {
   habitHistory,
   habitsCsv,
   nativeAction,
+  reorderHabits,
   reorderList,
   reorderLists,
 } from "@/application/native-service";
@@ -51,6 +52,14 @@ export async function reorderListAction(listId: string, itemIds: string[]) {
       z.uuid().parse(listId),
       z.array(z.uuid()).max(500).parse(itemIds),
     );
+    return undefined;
+  });
+}
+
+/** Row order of the Habits page (dragged by the person). */
+export async function reorderHabitsAction(habitIds: string[]) {
+  return run(async () => {
+    await reorderHabits(await requireAuthContext(), z.array(z.uuid()).max(500).parse(habitIds));
     return undefined;
   });
 }

@@ -7,6 +7,7 @@ import {
   type NewHabit,
 } from "@/core/capabilities/habits";
 import { AppError } from "@/core/errors";
+import { splitHabitIcon, suggestHabitIcon } from "@/core/habits/analytics";
 import type { HabitEntryRow, HabitRow, Json } from "@/infrastructure/supabase/database.types";
 import type { ServerSupabase } from "@/infrastructure/supabase/server";
 
@@ -16,28 +17,39 @@ import { byNameOrId, check } from "./common";
 interface HabitMeta {
   icon?: string;
   pausedUntil?: string;
+  /** The person's own order on the Habits page (dragged); unset ones follow, oldest first. */
+  order?: number;
 }
+const orderOf = (r: HabitRow) => (typeof meta(r).order === "number" ? meta(r).order! : Infinity);
 const meta = (r: HabitRow): HabitMeta =>
   r.metadata && typeof r.metadata === "object" && !Array.isArray(r.metadata)
     ? (r.metadata as HabitMeta)
     : {};
 
-const toHabit = (r: HabitRow): Habit => ({
-  id: r.id,
-  name: r.name,
-  description: r.description,
-  frequency: r.frequency_type,
-  target: Number(r.target_value),
-  unit: r.unit,
-  preferredDays: r.preferred_days ?? [],
-  active: r.active,
-  startDate: r.start_date,
-  createdAt: r.created_at,
-  // Validated again on read: only an emoji is ever rendered.
-  icon: meta(r).icon && isHabitIcon(meta(r).icon!) ? meta(r).icon! : null,
-  pausedUntil: !r.active ? (meta(r).pausedUntil ?? null) : null,
-  archived: r.archived_at !== null,
-});
+const toHabit = (r: HabitRow): Habit => {
+  // A name that starts with its emoji shows it once, as the icon; a habit without one gets the
+  // one its name suggests (the person can change either).
+  const split = splitHabitIcon(r.name);
+  const stored = meta(r).icon && isHabitIcon(meta(r).icon!) ? meta(r).icon! : null;
+  const fallback =
+    split.icon && isHabitIcon(split.icon) ? split.icon : suggestHabitIcon(split.name);
+  return {
+    id: r.id,
+    name: split.name,
+    description: r.description,
+    frequency: r.frequency_type,
+    target: Number(r.target_value),
+    unit: r.unit,
+    preferredDays: r.preferred_days ?? [],
+    active: r.active,
+    startDate: r.start_date,
+    createdAt: r.created_at,
+    // Validated again on read: only an emoji is ever rendered.
+    icon: stored ?? fallback,
+    pausedUntil: !r.active ? (meta(r).pausedUntil ?? null) : null,
+    archived: r.archived_at !== null,
+  };
+};
 
 const toEntry = (r: HabitEntryRow): HabitEntry => ({
   id: r.id,
@@ -67,7 +79,28 @@ export class EliseHabitsProvider implements HabitsProvider {
     if (!includeInactive && !archived) q = q.eq("active", true);
     const { data, error } = await q;
     check(error, "load habits");
-    return (data ?? []).map(toHabit);
+    // Stable sort: habits never dragged keep their creation order, after the ordered ones.
+    return (data ?? []).sort((a, b) => orderOf(a) - orderOf(b)).map(toHabit);
+  }
+
+  /** The Habits page's drag order: rewrites only these habits' positions, in their metadata. */
+  async reorder(ids: string[]) {
+    const { data, error } = await this.db
+      .from("habits")
+      .select("id, metadata")
+      .eq("workspace_id", this.workspaceId)
+      .in("id", ids);
+    check(error, "load habits");
+    for (const row of data ?? []) {
+      const { error: e } = await this.db
+        .from("habits")
+        .update({
+          metadata: { ...meta(row as HabitRow), order: ids.indexOf(row.id) } as Json,
+        })
+        .eq("id", row.id)
+        .eq("workspace_id", this.workspaceId);
+      check(e, "reorder habits");
+    }
   }
 
   async find(ref: string) {

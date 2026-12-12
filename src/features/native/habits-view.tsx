@@ -1,6 +1,15 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Minus, Plus, Search, Target, X } from "lucide-react";
+import {
+  GripVertical,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Search,
+  Target,
+  X,
+} from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -9,6 +18,7 @@ import type { HabitsWorkspace } from "@/application/native-service";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { useConfirm } from "@/components/ui/confirm";
+import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -48,7 +58,12 @@ import { errorText } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-import { habitCheckInAction, habitHistoryAction, habitsCsvAction } from "./actions";
+import {
+  habitCheckInAction,
+  reorderHabitsAction,
+  habitHistoryAction,
+  habitsCsvAction,
+} from "./actions";
 import { ImportPanel } from "./import-panel";
 import { Bar, IconTile, Menu } from "./native-ui";
 import { useNative } from "./use-native";
@@ -218,6 +233,7 @@ function HabitForm({
   const [goals, setGoals] = useState(initialGoals);
   const goalsChanged = JSON.stringify(goals) !== JSON.stringify(initialGoals);
   const [name, setName] = useState(habit?.name ?? initialName);
+  const [description, setDescription] = useState(habit?.description ?? "");
   const [icon, setIcon] = useState(habit?.icon ?? suggestHabitIcon(initialName) ?? "");
   const [frequency, setFrequency] = useState<HabitFrequency>(habit?.frequency ?? "weekly");
   const [target, setTarget] = useState(String(habit?.target ?? 3));
@@ -226,12 +242,15 @@ function HabitForm({
   const iconOk = !icon || isHabitIcon(icon);
   return (
     <form
-      className="flex flex-col gap-4 rounded-2xl border border-border-strong bg-surface p-5 shadow-sm"
+      className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!iconOk) return;
         const fields = {
           name: name.trim(),
+          ...(description.trim() || habit?.description
+            ? { description: description.trim() || (habit ? null : undefined) }
+            : {}),
           frequency,
           target: Number(target.replace(",", ".")) || 1,
           ...(frequency === "specific_days" ? { preferredDays: days } : {}),
@@ -262,12 +281,12 @@ function HabitForm({
           );
       }}
     >
-      {habit && <h2 className="text-[15px] font-medium">{w.editTitle}</h2>}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="habit-name">{t.native.habits.name}</Label>
           <Input
             id="habit-name"
+            data-autofocus
             autoFocus
             required
             maxLength={120}
@@ -288,6 +307,18 @@ function HabitForm({
             onChange={(e) => setIcon(e.target.value.trim())}
           />
         </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="habit-description">{w.description}</Label>
+        <textarea
+          id="habit-description"
+          maxLength={2000}
+          rows={2}
+          value={description}
+          placeholder={w.descriptionHint}
+          onChange={(e) => setDescription(e.target.value)}
+          className="min-h-16 w-full resize-y rounded-xl border border-border bg-surface px-3 py-2.5 text-sm text-fg placeholder:text-muted/70 hover:border-border-strong focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:outline-none"
+        />
       </div>
       <div className="flex flex-wrap gap-1" role="group" aria-label={w.icon}>
         {QUICK_ICONS.map((i) => (
@@ -369,7 +400,7 @@ function HabitForm({
         </div>
       )}
       <RelatedGoals options={goalOptions} value={goals} onChange={setGoals} />
-      <div className="flex justify-end gap-2">
+      <div data-sheet-actions className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
           {w.cancel}
         </Button>
@@ -678,7 +709,13 @@ function HabitRow({
   onEdit,
   goMonth,
   goals = [],
+  drag,
 }: {
+  /** The person's own order (dragged): the row's drag handlers, when it can move. */
+  drag?: Pick<
+    React.LiHTMLAttributes<HTMLLIElement>,
+    "draggable" | "onDragStart" | "onDragOver" | "onDrop" | "onDragEnd"
+  > & { dragging: boolean };
   habit: Habit;
   stats: HabitStats;
   entries: HabitEntry[];
@@ -738,43 +775,56 @@ function HabitRow({
 
   return (
     <li
+      draggable={drag?.draggable}
+      onDragStart={drag?.onDragStart}
+      onDragOver={drag?.onDragOver}
+      onDrop={drag?.onDrop}
+      onDragEnd={drag?.onDragEnd}
       className={cn(
-        "flex flex-col gap-3 rounded-2xl border bg-surface px-4 py-3.5 transition-colors",
+        "group/habit relative flex flex-col gap-3 rounded-2xl border bg-surface px-4 py-3.5 transition-colors",
         selected ? "border-accent-line" : "border-border",
         !habit.active && !habit.archived && "opacity-75",
+        drag?.dragging && "opacity-50",
       )}
     >
       <div className="flex items-center gap-3">
+        {drag?.draggable && (
+          <GripVertical
+            aria-hidden
+            className="absolute top-1/2 -left-5 size-4 -translate-y-1/2 cursor-grab text-faint opacity-0 transition-opacity group-hover/habit:opacity-100"
+          />
+        )}
         <IconTile icon={habit.icon} />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
           <span className="block truncate text-[15px] font-medium hover:text-accent-text">
             {habit.name}
           </span>
-          <span className="block truncate text-[12.5px] text-muted">
-            {targetText(habit, t)}
+          {/* One line, one baseline: the target and the goal it serves side by side. */}
+          <span className="flex min-w-0 items-center gap-2 text-[12.5px] leading-5 text-muted">
+            <span className="shrink-0">{targetText(habit, t)}</span>
             {goals.length > 0 && (
               <span
-                className="ml-2 inline-flex items-center gap-1 text-faint"
+                className="inline-flex min-w-0 items-center gap-1 text-faint"
                 title={goals.join(", ")}
               >
                 <Target className="size-3" aria-hidden />
                 <span className="sr-only">{t.native.goals.habitSide.title}: </span>
-                {goals.length === 1 ? goals[0] : goals.length}
+                <span className="truncate">{goals.length === 1 ? goals[0] : goals.length}</span>
               </span>
             )}
             {!habit.active && !habit.archived && (
-              <>
-                {" · "}
+              <span className="shrink-0">
+                ·{" "}
                 {habit.pausedUntil
                   ? w.pausedUntil(fmt.dayMonth(habit.pausedUntil))
                   : t.native.habits.paused}
-              </>
+              </span>
             )}
           </span>
         </button>
         <div className="hidden w-40 shrink-0 flex-col gap-1 sm:flex">
-          <span className="flex items-baseline justify-between font-mono text-[12.5px]">
-            <span>
+          <span className="flex items-baseline justify-between gap-2 font-mono text-[12.5px] whitespace-nowrap">
+            <span className="truncate">
               {stats.done}
               {habit.frequency === "weekly" ? unit : ""} / {stats.goal}
             </span>
@@ -1190,7 +1240,50 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
     });
   };
 
-  const visible = data.habits.filter(
+  // The person's own order, dragged (saved in the habit; shown at once).
+  const [order, setOrder] = useState<string[]>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+  const sorted = order.length
+    ? [...data.habits].sort((a, b) => rank(a.id) - rank(b.id))
+    : data.habits;
+  const canDrag = !q.trim() && sorted.length > 1;
+  const dragFor = (id: string) =>
+    canDrag
+      ? {
+          draggable: true,
+          dragging: dragId === id,
+          onDragStart: (e: React.DragEvent) => {
+            e.dataTransfer.effectAllowed = "move";
+            setDragId(id);
+          },
+          onDragOver: (e: React.DragEvent) => {
+            if (!dragId || dragId === id) return;
+            e.preventDefault();
+            const ids = sorted.map((h) => h.id).filter((x) => x !== dragId);
+            const at =
+              ids.indexOf(id) +
+              (sorted.findIndex((h) => h.id === dragId) < sorted.findIndex((h) => h.id === id)
+                ? 1
+                : 0);
+            ids.splice(at, 0, dragId);
+            if (ids.join() !== sorted.map((h) => h.id).join()) setOrder(ids);
+          },
+          onDrop: (e: React.DragEvent) => e.preventDefault(),
+          onDragEnd: () => {
+            setDragId(null);
+            if (!order.length) return; // nothing moved
+            const ids = sorted.map((h) => h.id);
+            void reorderHabitsAction(ids).then((r) => {
+              if (!r.ok) {
+                setOrder([]);
+                toast.error(errorText(t, r.error));
+              }
+            });
+          },
+        }
+      : undefined;
+  const visible = sorted.filter(
     (h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase()),
   );
   const stats = useMemo(
@@ -1447,25 +1540,40 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
         </dl>
       )}
 
-      {panel === "new" && (
+      {/* The editor is a dialog over the page, not a panel pushing it down. */}
+      <Dialog
+        open={panel === "new"}
+        onClose={() => setPanel(null)}
+        title={t.native.habits.new}
+        size="form"
+        className="sm:max-w-2xl"
+      >
         <HabitForm
           key={starter}
           initialName={starter}
           goalOptions={data.goals}
           onDone={() => setPanel(null)}
         />
-      )}
+      </Dialog>
       {panel === "import" && <ImportPanel kind="habits" onDone={() => setPanel(null)} />}
-      {editing && (
-        <HabitForm
-          key={editing.id}
-          habit={editing}
-          goalOptions={data.goals}
-          onDone={() => setEditing(null)}
-        />
-      )}
+      <Dialog
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={w.editTitle}
+        size="form"
+        className="sm:max-w-2xl"
+      >
+        {editing && (
+          <HabitForm
+            key={editing.id}
+            habit={editing}
+            goalOptions={data.goals}
+            onDone={() => setEditing(null)}
+          />
+        )}
+      </Dialog>
 
-      {empty && panel !== "new" ? (
+      {empty ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border px-6 py-12 text-center">
           <h2 className="font-medium">{w.emptyTitle}</h2>
           <p className="max-w-md text-[13.5px] text-muted">{w.emptyBody}</p>
@@ -1500,6 +1608,7 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
               {visible.map((h) => (
                 <HabitRow
                   key={h.id}
+                  drag={dragFor(h.id)}
                   habit={h}
                   stats={stats.get(h.id)!}
                   entries={entries}

@@ -229,6 +229,11 @@ export async function reorderLists(auth: AuthContext, listIds: string[]) {
   return lists(auth).reorderLists(listIds);
 }
 
+/** The Habits page's drag order (a UI gesture, like lists): only positions change. */
+export async function reorderHabits(auth: AuthContext, habitIds: string[]) {
+  return new EliseHabitsProvider(auth.db, auth.workspaceId, auth.userId).reorder(habitIds);
+}
+
 /** Ordering is a UI gesture with no chat equivalent; it only rewrites positions of one list. */
 export async function reorderList(auth: AuthContext, listId: string, itemIds: string[]) {
   return new EliseListsProvider(auth.db, auth.workspaceId, auth.userId).reorder(listId, itemIds);

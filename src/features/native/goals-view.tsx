@@ -121,6 +121,9 @@ function VisionCard({
   );
 }
 
+/** How the goals list is sectioned: under each vision by default. */
+const GOAL_GROUPS = ["vision", "area", "status", "none"] as const;
+
 // ── Goal detail ──────────────────────────────────────────────────────────────
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -792,6 +795,7 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
   const [habitId, setHabitId] = useState("");
   const [sort, setSort] = useState<GoalSort>("attention");
   const [view, setView] = useState<"list" | "timeline">("list");
+  const [groupBy, setGroupBy] = useState<(typeof GOAL_GROUPS)[number]>("vision");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const desktop = useIsDesktop();
@@ -853,6 +857,79 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
     // eslint-disable-next-line react-hooks/exhaustive-deps -- range derives from period/custom
     [data.goals, status, period, custom, visionId, area, habitId, query, sort, visionList],
   );
+  // The list reads by vision (each heading its goals), goals without one last; a vision
+  // filter or the timeline keep the flat view.
+  const grouped = view !== "timeline" && groupBy !== "none" && !(groupBy === "vision" && visionId);
+  const groups = useMemo((): {
+    key: string;
+    label: string;
+    vision: GoalsWorkspace["visions"][number] | null;
+    goals: GoalSnapshot[];
+  }[] => {
+    if (groupBy === "vision") {
+      const live = data.visions.filter((v) => v.vision.status !== "archived");
+      const ids = new Set(live.map((v) => v.vision.id));
+      const home = (x: GoalSnapshot) => visionIdsOf(x.goal).find((id) => ids.has(id)) ?? null;
+      return [
+        ...live.map((v) => ({
+          key: v.vision.id,
+          label: v.vision.title,
+          vision: v,
+          goals: shown.filter((x) => home(x) === v.vision.id),
+        })),
+        { key: "none", label: g.noVision, vision: null, goals: shown.filter((x) => !home(x)) },
+      ].filter((gr) => gr.vision !== null || gr.goals.length > 0);
+    }
+    // By area or by state: one section per value present, in a stable order.
+    const keyOf = (x: GoalSnapshot): string =>
+      groupBy === "area" ? x.goal.area?.trim() || "" : x.health.state;
+    const keys = [...new Set(shown.map(keyOf))];
+    const healthOrder = Object.keys(g.health);
+    keys.sort((a, b) =>
+      groupBy === "area"
+        ? (a === "" ? 1 : 0) - (b === "" ? 1 : 0) || a.localeCompare(b)
+        : healthOrder.indexOf(a) - healthOrder.indexOf(b),
+    );
+    return keys.map((k) => ({
+      key: k || "none",
+      label: groupBy === "area" ? k || g.noArea : (g.health[k as keyof typeof g.health] ?? k),
+      vision: null,
+      goals: shown.filter((x) => keyOf(x) === k),
+    }));
+  }, [data.visions, shown, groupBy, g]);
+  const goalItem = (s: GoalSnapshot) => {
+    const card = goalCard(s, visionTitles);
+    const isSelected = selected?.kind === "goal" && selected.id === s.goal.id;
+    const editable =
+      s.goal.status === "active" && !s.goal.archived && s.goal.progressType !== "binary";
+    return (
+      <li
+        key={s.goal.id}
+        className={cn(
+          "relative rounded-2xl border bg-surface px-4 py-3.5 transition-colors hover:border-accent-line",
+          isSelected ? "border-accent-line" : "border-border",
+          s.goal.status !== "active" && "opacity-80",
+        )}
+      >
+        <button
+          type="button"
+          onClick={() => open(isSelected ? null : { kind: "goal", id: s.goal.id })}
+          className="absolute inset-0 rounded-2xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+          aria-label={s.goal.title}
+        />
+        <div className="pointer-events-none relative [&_button]:pointer-events-auto">
+          <GoalSummary
+            card={card}
+            onValueClick={
+              editable
+                ? (el) => setEditor({ snapshot: s, rect: el.getBoundingClientRect() })
+                : undefined
+            }
+          />
+        </div>
+      </li>
+    );
+  };
   const scoped = useMemo(
     () =>
       filterGoals(
@@ -1005,6 +1082,21 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
     </Select>
   );
 
+  const groupSelect = (
+    <Select
+      aria-label={g.groupBy}
+      value={groupBy}
+      className="h-9 w-auto max-md:h-12 max-md:w-full"
+      onChange={(e) => setGroupBy(e.target.value as (typeof GOAL_GROUPS)[number])}
+    >
+      {GOAL_GROUPS.map((k) => (
+        <option key={k} value={k}>
+          {g.groupBy}: {g.groups[k]}
+        </option>
+      ))}
+    </Select>
+  );
+
   return (
     <div className="flex flex-col gap-4">
       {/*
@@ -1023,6 +1115,7 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
         {periodSelect}
         {customDates}
         {filterFields}
+        {groupSelect}
         {sortSelect}
       </FilterSheet>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1164,7 +1257,10 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2">
-          <div className="max-md:hidden">{sortSelect}</div>
+          <div className="flex gap-2 max-md:hidden">
+            {groupSelect}
+            {sortSelect}
+          </div>
           <div
             role="radiogroup"
             aria-label={g.views.list}
@@ -1248,8 +1344,8 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
             </dl>
           )}
 
-          {/* Visions */}
-          {!data.archived && (
+          {/* Visions: in the list each heads its own goals (below); a strip only otherwise. */}
+          {!data.archived && !(grouped && groupBy === "vision") && (
             <section aria-label={g.visions} className="flex flex-col gap-2">
               <h2 className="type-label text-faint">{g.visions}</h2>
               <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible 2xl:grid-cols-4">
@@ -1292,45 +1388,85 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
                 <p className="rounded-2xl border border-dashed border-border px-5 py-4 text-[14px] text-muted">
                   {data.goals.length ? g.noMatch : g.none}
                 </p>
-              ) : (
-                <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-                  {shown.map((s) => {
-                    const card = goalCard(s, visionTitles);
-                    const isSelected = selected?.kind === "goal" && selected.id === s.goal.id;
-                    const editable =
-                      s.goal.status === "active" &&
-                      !s.goal.archived &&
-                      s.goal.progressType !== "binary";
-                    return (
-                      <li
-                        key={s.goal.id}
-                        className={cn(
-                          "relative rounded-2xl border bg-surface px-4 py-3.5 transition-colors hover:border-accent-line",
-                          isSelected ? "border-accent-line" : "border-border",
-                          s.goal.status !== "active" && "opacity-80",
-                        )}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => open(isSelected ? null : { kind: "goal", id: s.goal.id })}
-                          className="absolute inset-0 rounded-2xl focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                          aria-label={s.goal.title}
-                        />
-                        <div className="pointer-events-none relative [&_button]:pointer-events-auto">
-                          <GoalSummary
-                            card={card}
-                            onValueClick={
-                              editable
-                                ? (el) =>
-                                    setEditor({ snapshot: s, rect: el.getBoundingClientRect() })
-                                : undefined
+              ) : grouped ? (
+                <div className="flex flex-col gap-6">
+                  {groups.map(({ key, label, vision, goals }) => (
+                    <section key={key} aria-label={label} className="flex flex-col gap-2.5">
+                      <header className="flex items-center gap-2.5 border-b border-border pb-2">
+                        {vision ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              open(
+                                selected?.id === vision.vision.id
+                                  ? null
+                                  : { kind: "vision", id: vision.vision.id },
+                              )
                             }
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                            className="group flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          >
+                            <IconTile icon={vision.vision.icon} size="sm" />
+                            <span className="min-w-0">
+                              <span className="block truncate text-[15px] font-medium group-hover:text-accent-text">
+                                {vision.vision.title}
+                              </span>
+                              <span className="block text-[12px] text-muted">
+                                {g.visionCounts(vision.active, vision.completed)}
+                                {vision.atRisk > 0 && (
+                                  <span className="text-approval-text">
+                                    {" "}
+                                    · {vision.atRisk} {g.health.at_risk.toLowerCase()}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                          </button>
+                        ) : (
+                          <h3 className="flex-1 text-[14px] font-medium">
+                            {label}
+                            <span className="ml-2 font-mono text-[12px] text-faint">
+                              {goals.length}
+                            </span>
+                          </h3>
+                        )}
+                        {groupBy === "vision" && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setGoalDialog({
+                                goal: null,
+                                ...(vision ? { initial: { visionId: vision.vision.id } } : {}),
+                              })
+                            }
+                          >
+                            <Plus />
+                            {g.addGoal}
+                          </Button>
+                        )}
+                      </header>
+                      {goals.length ? (
+                        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+                          {goals.map(goalItem)}
+                        </ul>
+                      ) : (
+                        <p className="text-[13px] text-faint">{g.visionEmpty}</p>
+                      )}
+                    </section>
+                  ))}
+                  {groupBy === "vision" && (
+                    <button
+                      type="button"
+                      onClick={() => setVisionDialog({ vision: null })}
+                      className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-border px-4 py-3 text-[13px] text-muted hover:border-accent-line hover:text-fg"
+                    >
+                      <Plus className="size-4" aria-hidden />
+                      {g.newVision}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">{shown.map(goalItem)}</ul>
               )}
             </section>
             <aside className="flex min-w-0 flex-col gap-3">
