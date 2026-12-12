@@ -38,6 +38,8 @@ export interface Habit {
   /** ADR-053: a pause with an end; ELISE resumes the habit on that local date. */
   pausedUntil: string | null;
   archived: boolean;
+  /** The person's own section on the Habits page ("Finanzas", "Planificación"); in metadata. */
+  group?: string | null;
 }
 
 export interface HabitEntry {
@@ -60,6 +62,7 @@ export interface NewHabit {
   preferredDays?: number[];
   startDate: string;
   icon?: string | null;
+  group?: string | null;
 }
 
 export interface HabitsProvider {
@@ -303,6 +306,14 @@ const date = z.string().refine(isIsoDate, "Expected YYYY-MM-DD");
 /** Emoji only (one grapheme cluster, no text, no markup): never arbitrary SVG/code. */
 export const isHabitIcon = isSingleEmoji;
 const iconField = z.string().trim().refine(isHabitIcon, "Expected one emoji");
+const groupField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(40)
+  .describe(
+    'The section it is listed under on the Habits page ("Finanzas", "Salud"); an "Área" the person names. Reuse an existing section\'s exact name. null removes it.',
+  );
 const habitRef = z.string().trim().min(1).max(200).describe('The habit\'s id or name, e.g. "gym".');
 const days = z
   .array(z.number().int().min(0).max(6))
@@ -331,6 +342,7 @@ export const createHabitInput = z
     icon: iconField
       .optional()
       .describe("One emoji that fits the habit (🏋 Workout, 📚 Leer, 💧 Agua). Omit if unsure."),
+    group: groupField.optional(),
     goals: z
       .array(
         z
@@ -361,6 +373,7 @@ export const updateHabitInput = z
     unit: z.string().trim().max(30).nullable().optional(),
     preferredDays: days.optional(),
     icon: iconField.nullable().optional().describe("An emoji; null removes it."),
+    group: groupField.nullable().optional(),
     goals: z
       .array(
         z

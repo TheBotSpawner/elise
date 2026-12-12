@@ -1,3 +1,4 @@
+import { daysBetween, resolveGoalPeriod, type GoalPeriodPreset } from "./periods";
 import type {
   Goal,
   GoalProgress,
@@ -6,9 +7,9 @@ import type {
   Vision,
 } from "../capabilities/goals";
 import { dayMet, type Habit, type HabitEntry } from "../capabilities/habits";
+import { suggestHabitIcon } from "../habits/analytics";
 import { resolvePeriod, type Period } from "../periods";
 import { todayIn } from "../time";
-import { daysBetween, resolveGoalPeriod, type GoalPeriodPreset } from "./periods";
 
 /**
  * Goals analytics (ADR-055): one deterministic layer for the Goals screen, the goal tools
@@ -504,23 +505,36 @@ export function habitContribution(
 
 // ── Icons and smart defaults ─────────────────────────────────────────────────
 
+// First match wins: specific words before broad ones ("nutricional" before "sistema").
 const ICON_WORDS: [RegExp, string][] = [
+  [/cocin|culinar|cook|receta|chef/i, "🍳"],
+  [/nutric|aliment|saludabl|healthy|diet|comer|comida/i, "🥗"],
   [/client|venta|sales|deal|cerrar|propuesta/i, "🤝"],
+  [/hogar|casa|depart|vivienda|home|house|mudanz/i, "🏠"],
+  [/financ|inver|capital|patrimon|invest|wealth/i, "💰"],
   [/ingres|revenue|factur|ganar|ahorr|saving|money|dinero|plata|\b(ars|usd|eur)\b|\$/i, "💰"],
   [/art[ií]cul|blog|publicar|post|escrib|write|newsletter|contenid|content/i, "📰"],
   [/leer|libro|read|book/i, "📚"],
   [/curso|estudi|study|aprend|learn|academ|alumn|student|clase/i, "🎓"],
   [/entren|workout|gym|correr|\brun|marat|fitness|f[ií]sic|salud|health|peso|weight|km/i, "🏋️"],
   [/medit|estr[eé]s|calma|mindful|dormir|sleep|bienestar/i, "🧠"],
+  [/intelect|profesional|carrera|career|t[ií]tulo|universi|ingenier|materia/i, "🎓"],
   [/operac|proces|automat|operations|sistema|system|eficien/i, "⚙️"],
   [/crec|grow|escal|lanz|launch|startup|agencia|empresa|business/i, "🚀"],
-  [/viaj|travel|trip/i, "✈️"],
-  [/famil|amig|friend|pareja/i, "❤️"],
+  [/viaj|travel|trip|mundo|world|pa[ií]s|explor/i, "✈️"],
+  [/famil|amig|friend|pareja|relaci|amor|love/i, "❤️"],
+  [/comunic|orador|hablar|speak|present|oratoria/i, "🎤"],
+  [/persona|inspir|network|contact|comunidad|evento/i, "🤝"],
+  [/disciplin|emocion|estable|h[aá]bito|mental/i, "🧘"],
+  [/optimi|mejora|improve|estilo de vida|lifestyle/i, "⚙️"],
 ];
+
+/** Icons written as the default when nothing matched: a better match replaces them on read. */
+export const GENERIC_GOAL_ICONS = new Set(["🎯", "🧭"]);
 
 /** A deterministic emoji from the title; the user can change or remove it. */
 export function suggestGoalIcon(title: string): string | null {
-  return ICON_WORDS.find(([re]) => re.test(title))?.[1] ?? null;
+  return ICON_WORDS.find(([re]) => re.test(title))?.[1] ?? suggestHabitIcon(title);
 }
 
 export interface GoalDraft {

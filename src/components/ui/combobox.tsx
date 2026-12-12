@@ -52,6 +52,33 @@ export function Combobox({
   const list = useRef<HTMLUListElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
+  // The list is placed against the viewport, so a dialog's scroll box never clips it; it opens
+  // upward when there is more room above.
+  const [place, setPlace] = useState<React.CSSProperties>({});
+  useEffect(() => {
+    if (!open) return;
+    const update = () => {
+      const r = root.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      const up = below < 200 && above > below;
+      setPlace({
+        position: "fixed",
+        left: r.left,
+        width: r.width,
+        maxHeight: Math.min(288, up ? above : below),
+        ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
+      });
+    };
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [open]);
 
   const matches = useMemo(() => {
     const words = norm(query).split(/\s+/).filter(Boolean);
@@ -145,7 +172,8 @@ export function Combobox({
           ref={list}
           id={listId}
           role="listbox"
-          className="absolute z-50 mt-1.5 max-h-72 w-full overflow-y-auto rounded-xl border border-border-strong bg-[var(--overlay-bg)] p-1 shadow-[var(--menu-shadow)]"
+          style={place}
+          className="z-50 overflow-y-auto rounded-xl border border-border-strong bg-[var(--overlay-bg)] p-1 shadow-[var(--menu-shadow)]"
         >
           {matches.length === 0 && !action ? (
             <li className="px-3 py-2 text-[13px] text-muted">{emptyText}</li>

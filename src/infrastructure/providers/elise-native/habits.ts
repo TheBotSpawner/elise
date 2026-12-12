@@ -19,6 +19,7 @@ interface HabitMeta {
   pausedUntil?: string;
   /** The person's own order on the Habits page (dragged); unset ones follow, oldest first. */
   order?: number;
+  group?: string;
 }
 const orderOf = (r: HabitRow) => (typeof meta(r).order === "number" ? meta(r).order! : Infinity);
 const meta = (r: HabitRow): HabitMeta =>
@@ -48,6 +49,7 @@ const toHabit = (r: HabitRow): Habit => {
     icon: stored ?? fallback,
     pausedUntil: !r.active ? (meta(r).pausedUntil ?? null) : null,
     archived: r.archived_at !== null,
+    group: meta(r).group?.trim() || null,
   };
 };
 
@@ -119,7 +121,10 @@ export class EliseHabitsProvider implements HabitsProvider {
         unit: h.unit ?? null,
         preferred_days: h.preferredDays ?? [],
         start_date: h.startDate,
-        metadata: (h.icon ? { icon: h.icon } : {}) as Json,
+        metadata: {
+          ...(h.icon ? { icon: h.icon } : {}),
+          ...(h.group ? { group: h.group } : {}),
+        } as Json,
         source,
         created_by_user_id: this.userId,
       })
@@ -144,12 +149,21 @@ export class EliseHabitsProvider implements HabitsProvider {
     p: Partial<NewHabit> & { active?: boolean; pausedUntil?: string | null },
   ) {
     let metadata: HabitMeta | undefined;
-    if (p.icon !== undefined || p.pausedUntil !== undefined || p.active === true) {
+    if (
+      p.icon !== undefined ||
+      p.group !== undefined ||
+      p.pausedUntil !== undefined ||
+      p.active === true
+    ) {
       const current = await this.metadataOf(id);
       metadata = { ...current };
       if (p.icon !== undefined) {
         if (p.icon) metadata.icon = p.icon;
         else delete metadata.icon;
+      }
+      if (p.group !== undefined) {
+        if (p.group) metadata.group = p.group;
+        else delete metadata.group;
       }
       // Resuming clears a pause end; pausing sets (or clears) it.
       if (p.active === true || p.pausedUntil === null) delete metadata.pausedUntil;

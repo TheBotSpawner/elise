@@ -18,7 +18,7 @@ import {
 } from "@/core/capabilities/goals";
 import { habitProgress, weekStart, type EntrySource } from "@/core/capabilities/habits";
 import { AppError } from "@/core/errors";
-import { habitContribution } from "@/core/goals/analytics";
+import { GENERIC_GOAL_ICONS, habitContribution, suggestGoalIcon } from "@/core/goals/analytics";
 import { similarText } from "@/core/lexicon";
 import { todayIn } from "@/core/time";
 import type {
@@ -34,6 +34,9 @@ import { EliseHabitsProvider } from "./habits";
 
 const num = (v: number | null | undefined) => (v === null || v === undefined ? null : Number(v));
 const emoji = (v: string | null | undefined) => (v && isGoalIcon(v) ? v : null);
+// A default 🎯/🧭 saved before a better match existed shows the match (the row is untouched).
+const iconOf = (v: string | null | undefined, title: string) =>
+  v && GENERIC_GOAL_ICONS.has(v) ? (suggestGoalIcon(title) ?? v) : emoji(v);
 
 /** Columns added by migration 042 (ADR-055): dropped from writes on an older database. */
 const V2_COLUMNS = ["icon", "area", "period_start", "period_end", "currency"] as const;
@@ -48,7 +51,7 @@ const toVision = (r: VisionRow): Vision => ({
   id: r.id,
   title: r.title,
   description: r.description,
-  icon: emoji(r.icon),
+  icon: iconOf(r.icon, r.title),
   area: r.area,
   status: r.status,
   achievedAt: r.achieved_at,
@@ -105,7 +108,7 @@ export class EliseGoalsProvider implements GoalsProvider {
       direction: r.direction,
       metric: r.metric,
       currency: r.currency ?? null,
-      icon: emoji(r.icon),
+      icon: iconOf(r.icon, r.title),
       area: r.area ?? null,
       periodStart: r.period_start ?? null,
       periodEnd: r.period_end ?? null,

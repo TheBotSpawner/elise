@@ -11,6 +11,7 @@ import {
   habitsCsv,
   nativeAction,
   reorderHabits,
+  saveGoalsOrder,
   reorderList,
   reorderLists,
 } from "@/application/native-service";
@@ -130,6 +131,18 @@ export async function habitHistoryAction(habitId: string) {
 }
 
 // ── Goals workspace (ADR-055) ────────────────────────────────────────────────
+
+/** The Goals screen's dragged order (visions or goals), per person. */
+export async function saveGoalsOrderAction(order: { visions?: string[]; goals?: string[] }) {
+  return run(async () => {
+    const ids = z.array(z.uuid()).max(1000).optional();
+    await saveGoalsOrder(
+      await requireAuthContext(),
+      z.object({ visions: ids, goals: ids }).parse(order),
+    );
+    return undefined;
+  });
+}
 
 /** A goal's detail with its history (loaded when it opens, never with the list). */
 export async function goalDetailAction(goalId: string) {

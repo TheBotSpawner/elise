@@ -217,11 +217,14 @@ function HabitForm({
   habit,
   initialName = "",
   goalOptions,
+  groups,
   onDone,
 }: {
   habit?: Habit;
   initialName?: string;
   goalOptions: HabitGoalOptions;
+  /** Sections already in use, offered while typing. */
+  groups: string[];
   onDone: () => void;
 }) {
   const { t } = useI18n();
@@ -239,6 +242,7 @@ function HabitForm({
   const [target, setTarget] = useState(String(habit?.target ?? 3));
   const [unit, setUnit] = useState(habit?.unit ?? "");
   const [days, setDays] = useState<number[]>(habit?.preferredDays ?? []);
+  const [group, setGroup] = useState(habit?.group ?? "");
   const iconOk = !icon || isHabitIcon(icon);
   return (
     <form
@@ -263,6 +267,7 @@ function HabitForm({
               ...fields,
               unit: unit.trim() || null,
               icon: icon || null,
+              group: group.trim() || null,
               // Only when they changed: the full set replaces the habit's goal links.
               ...(goalsChanged ? { goals } : {}),
             },
@@ -275,6 +280,7 @@ function HabitForm({
               ...fields,
               ...(unit.trim() ? { unit: unit.trim() } : {}),
               ...(icon ? { icon } : {}),
+              ...(group.trim() ? { group: group.trim() } : {}),
               ...(goals.length ? { goals } : {}),
             },
             onDone,
@@ -307,6 +313,22 @@ function HabitForm({
             onChange={(e) => setIcon(e.target.value.trim())}
           />
         </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="habit-group">{w.group}</Label>
+        <Input
+          id="habit-group"
+          list="habit-groups"
+          maxLength={40}
+          value={group}
+          placeholder={w.groupHint}
+          onChange={(e) => setGroup(e.target.value)}
+        />
+        <datalist id="habit-groups">
+          {groups.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="habit-description">{w.description}</Label>
@@ -1288,6 +1310,32 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
           },
         }
       : undefined;
+  const groupNames = [
+    ...new Set(data.habits.map((h) => h.group).filter((x): x is string => Boolean(x))),
+  ];
+  // Sections, collapsible and remembered on this device; none until a habit has one.
+  const [closedGroups, setClosedGroups] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem("elise.habits.collapsed") ?? "[]") as unknown;
+      // Device-only state, read after hydration.
+      if (Array.isArray(ids))
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- read once after mount
+        setClosedGroups(ids.filter((x): x is string => typeof x === "string"));
+    } catch {
+      // Private mode: sections start open.
+    }
+  }, []);
+  const toggleGroup = (key: string) =>
+    setClosedGroups((c) => {
+      const next = c.includes(key) ? c.filter((x) => x !== key) : [...c, key];
+      try {
+        localStorage.setItem("elise.habits.collapsed", JSON.stringify(next));
+      } catch {
+        // Private mode: remembered for this visit only.
+      }
+      return next;
+    });
   const visible = sorted.filter(
     (h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase()),
   );
@@ -1499,7 +1547,7 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
 
       {/* Summary */}
       {status === "active" && summary.active > 0 && (
-        <dl className="flex items-stretch divide-x divide-border rounded-2xl border border-border bg-surface text-[13px] md:flex-wrap max-md:[&>div]:flex-1 max-md:[&>div]:px-3">
+        <dl className="flex items-stretch divide-x divide-border rounded-2xl border border-border bg-surface text-[13px] [&>div]:flex-1 max-md:[&>div]:px-3">
           <div className="flex flex-col gap-0.5 px-4 py-2.5">
             <dt className="text-muted">{w.completion}</dt>
             <dd className="font-mono text-[18px]">
@@ -1557,6 +1605,7 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
           key={starter}
           initialName={starter}
           goalOptions={data.goals}
+          groups={groupNames}
           onDone={() => setPanel(null)}
         />
       </Dialog>
@@ -1573,6 +1622,7 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
             key={editing.id}
             habit={editing}
             goalOptions={data.goals}
+            groups={groupNames}
             onDone={() => setEditing(null)}
           />
         )}
@@ -1609,31 +1659,71 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
               {q.trim() ? w.noMatch : w.none[status]}
             </p>
           ) : (
-            <ul className="flex flex-col gap-2.5">
-              {visible.map((h) => (
-                <HabitRow
-                  key={h.id}
-                  drag={dragFor(h.id)}
-                  habit={h}
-                  stats={stats.get(h.id)!}
-                  entries={entries}
-                  range={range}
-                  today={today}
-                  selected={h.id === selectedId}
-                  risk={h.active && containsToday(range, today) ? (weekly.get(h.id) ?? null) : null}
-                  write={write}
-                  edit={(habit, cell, el) =>
-                    setEditor({ habit, cell, rect: el.getBoundingClientRect() })
-                  }
-                  onOpen={() => setSelectedId(h.id === selectedId ? null : h.id)}
-                  onEdit={() => setEditing(h)}
-                  goMonth={(m) => go(habitRange("month", `${m}-01`))}
-                  goals={(data.goals.links[h.id] ?? []).map(
-                    (l) => data.goals.goals.find((g) => g.id === l.goalId)?.title ?? "",
-                  )}
-                />
-              ))}
-            </ul>
+            <div className="flex flex-col gap-3">
+              {(groupNames.length
+                ? [...new Set(visible.map((h) => h.group ?? ""))].sort(
+                    (a, b) => (a === "" ? 1 : 0) - (b === "" ? 1 : 0),
+                  )
+                : [null]
+              ).map((section) => {
+                const items =
+                  section === null ? visible : visible.filter((h) => (h.group ?? "") === section);
+                const closed = section !== null && closedGroups.includes(section);
+                return (
+                  <section key={section ?? "all"} className="flex flex-col gap-2.5">
+                    {section !== null && (
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(section)}
+                        aria-expanded={!closed}
+                        className="flex items-center gap-2 border-b border-border pb-1.5 text-left text-[14px] font-medium hover:text-accent-text"
+                      >
+                        <ChevronRight
+                          aria-hidden
+                          className={cn(
+                            "size-4 text-muted transition-transform",
+                            !closed && "rotate-90",
+                          )}
+                        />
+                        {section || w.noGroup}
+                        <span className="font-mono text-[12px] text-faint">{items.length}</span>
+                      </button>
+                    )}
+                    {!closed && (
+                      <ul className="flex flex-col gap-2.5">
+                        {items.map((h) => (
+                          <HabitRow
+                            key={h.id}
+                            drag={dragFor(h.id)}
+                            habit={h}
+                            stats={stats.get(h.id)!}
+                            entries={entries}
+                            range={range}
+                            today={today}
+                            selected={h.id === selectedId}
+                            risk={
+                              h.active && containsToday(range, today)
+                                ? (weekly.get(h.id) ?? null)
+                                : null
+                            }
+                            write={write}
+                            edit={(habit, cell, el) =>
+                              setEditor({ habit, cell, rect: el.getBoundingClientRect() })
+                            }
+                            onOpen={() => setSelectedId(h.id === selectedId ? null : h.id)}
+                            onEdit={() => setEditing(h)}
+                            goMonth={(m) => go(habitRange("month", `${m}-01`))}
+                            goals={(data.goals.links[h.id] ?? []).map(
+                              (l) => data.goals.goals.find((g) => g.id === l.goalId)?.title ?? "",
+                            )}
+                          />
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
           )}
           <aside className="flex flex-col gap-3 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">
             {selected ? (

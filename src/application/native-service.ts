@@ -97,6 +97,46 @@ export interface GoalsWorkspace {
   areas: string[];
   today: string;
   archived: boolean;
+  /** The person's dragged order of visions and goals (ids; unknown ones go last). */
+  order: GoalsOrder;
+}
+
+export interface GoalsOrder {
+  visions: string[];
+  goals: string[];
+}
+
+// The drag order is a per-person view preference, not part of a goal: kept in user_preferences.
+const GOALS_ORDER = "goals.order";
+
+async function goalsOrder(auth: AuthContext): Promise<GoalsOrder> {
+  const { data } = await auth.db
+    .from("user_preferences")
+    .select("value_json")
+    .eq("workspace_id", auth.workspaceId)
+    .eq("user_id", auth.userId)
+    .eq("key", GOALS_ORDER)
+    .maybeSingle();
+  const v = (data?.value_json ?? {}) as Partial<Record<keyof GoalsOrder, unknown>>;
+  const ids = (x: unknown) =>
+    Array.isArray(x) ? x.filter((i): i is string => typeof i === "string") : [];
+  return { visions: ids(v.visions), goals: ids(v.goals) };
+}
+
+/** Saves one side of the order (visions or goals), keeping the other. */
+export async function saveGoalsOrder(auth: AuthContext, patch: Partial<GoalsOrder>) {
+  const next = { ...(await goalsOrder(auth)), ...patch };
+  const { error } = await auth.db.from("user_preferences").upsert(
+    {
+      workspace_id: auth.workspaceId,
+      user_id: auth.userId,
+      key: GOALS_ORDER,
+      value_json: next,
+      source: "user",
+    },
+    { onConflict: "workspace_id,user_id,key" },
+  );
+  if (error) throw new AppError("INTERNAL_ERROR", "Could not save the order", { cause: error });
 }
 
 /**
@@ -108,11 +148,12 @@ export async function goalsWorkspace(
   auth: AuthContext,
   archived: boolean,
 ): Promise<GoalsWorkspace> {
-  const [display, habits] = await Promise.all([
+  const [display, habits, order] = await Promise.all([
     nativeAction(auth, "goals.list", { status: archived ? "archived" : "all" }),
     new EliseHabitsProvider(auth.db, auth.workspaceId, auth.userId).list({
       includeInactive: false,
     }),
+    goalsOrder(auth).catch(() => ({ visions: [], goals: [] })),
   ]);
   const goals = display?.kind === "goals" ? display.goals : [];
   const visions = display?.kind === "goals" ? (display.visions ?? []) : [];
@@ -129,6 +170,7 @@ export async function goalsWorkspace(
     ].sort(),
     today: today(auth),
     archived,
+    order,
   };
 }
 

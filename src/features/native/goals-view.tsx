@@ -1,8 +1,17 @@
 "use client";
 
-import { ChevronDown, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  Plus,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 
 import type { GoalsWorkspace } from "@/application/native-service";
 import { Button } from "@/components/ui/button";
@@ -31,10 +40,11 @@ import type { VisualizationSpec } from "@/core/workspace/visualization";
 import { Visualization } from "@/features/workspace/viz/visualization";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useRealtimeRefresh } from "@/hooks/use-realtime-refresh";
+import { errorText } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-import { goalDetailAction } from "./actions";
+import { goalDetailAction, saveGoalsOrderAction } from "./actions";
 import { GoalDialog, ProgressEditor, VisionDialog, type GoalOptions } from "./goal-form";
 import {
   GoalSummary,
@@ -83,10 +93,14 @@ function VisionCard({
   summary,
   selected,
   onOpen,
+  onEdit,
+  drag,
 }: {
   summary: GoalsWorkspace["visions"][number];
   selected: boolean;
   onOpen: () => void;
+  onEdit: () => void;
+  drag: DragProps;
 }) {
   const { t } = useI18n();
   const g = t.native.goals;
@@ -95,6 +109,9 @@ function VisionCard({
     <button
       type="button"
       onClick={onOpen}
+      onDoubleClick={onEdit}
+      title={g.editHint}
+      {...drag}
       aria-pressed={selected}
       className={cn(
         "flex min-w-[15rem] flex-col gap-2 rounded-2xl border bg-surface px-4 py-3.5 text-left transition-colors hover:border-accent-line focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none",
@@ -120,6 +137,23 @@ function VisionCard({
     </button>
   );
 }
+
+type DragProps = Pick<
+  React.HTMLAttributes<HTMLElement>,
+  "draggable" | "onDragStart" | "onDragOver" | "onDrop" | "onDragEnd"
+>;
+
+/** Items in the person's dragged order; ones never dragged keep their place after them. */
+function byOrder<T>(items: T[], ids: string[], id: (x: T) => string): T[] {
+  const rank = (x: T) => {
+    const i = ids.indexOf(id(x));
+    return i < 0 ? ids.length : i;
+  };
+  return [...items].sort((a, b) => rank(a) - rank(b));
+}
+
+// Collapsed groups of the goals list, remembered on this device.
+const COLLAPSED_KEY = "elise.goals.collapsed";
 
 /** How the goals list is sectioned: under each vision by default. */
 const GOAL_GROUPS = ["vision", "area", "status", "none"] as const;
@@ -675,12 +709,21 @@ function Timeline({
     .at(-1)!;
   const total = daysBetween(from, end) + 1;
   const pos = (d: string) => `${Math.max(0, Math.min(100, (daysBetween(from, d) / total) * 100))}%`;
+  // Ticks: every month on short spans, every quarter up to three years, else every year.
+  const span = daysBetween(from, end) / 30;
+  const step = span <= 15 ? 1 : span <= 36 ? 3 : 12;
   const months: string[] = [];
   for (let d = from; d <= end;) {
-    months.push(d);
     const [y, m] = d.split("-").map(Number) as [number, number];
+    if ((m - 1) % step === 0 || step === 1) months.push(d);
     d = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
   }
+  const tick = (d: string) => {
+    const date = new Date(`${d}T12:00:00`);
+    if (step === 12) return String(date.getFullYear());
+    const month = date.toLocaleDateString(locale, { month: "short" }).replace(".", "");
+    return d.slice(5, 7) === "01" || d === months[0] ? `${month} ${d.slice(2, 4)}` : month;
+  };
   const title = new Map(
     visions.map((v) => [v.vision.id, `${v.vision.icon ?? ""} ${v.vision.title}`.trim()]),
   );
@@ -694,14 +737,14 @@ function Timeline({
     <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
       <div className="overflow-x-auto">
         <div className="relative min-w-[560px]">
-          <div className="relative mb-2 ml-[34%] h-5 text-[11px] text-faint">
+          <div className="relative mb-2 ml-[34%] h-5 border-b border-border text-[11px] text-faint">
             {months.map((m) => (
-              <span key={m} className="absolute -translate-x-0" style={{ left: pos(m) }}>
-                {
-                  periodLabel({ from: m, to: m.slice(0, 8) + "28" }, locale)
-                    .split(" – ")[0]!
-                    .split(" ")[0]
-                }
+              <span
+                key={m}
+                className="absolute top-0 border-l border-border pl-1 whitespace-nowrap"
+                style={{ left: pos(m) }}
+              >
+                {tick(m)}
               </span>
             ))}
           </div>
@@ -793,7 +836,33 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
   const [visionId, setVisionId] = useState("");
   const [area, setArea] = useState("");
   const [habitId, setHabitId] = useState("");
-  const [sort, setSort] = useState<GoalSort>("attention");
+  const [order, setOrder] = useState(data.order);
+  const [sort, setSort] = useState<GoalSort | "manual">(
+    data.order.goals.length ? "manual" : "attention",
+  );
+  const [drag, setDrag] = useState<{ kind: "goal" | "vision"; id: string; moved: boolean } | null>(
+    null,
+  );
+  const [collapsed, setCollapsed] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? "[]") as unknown;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- device-only state, read after hydration
+      if (Array.isArray(ids)) setCollapsed(ids.filter((x): x is string => typeof x === "string"));
+    } catch {
+      // Private mode: groups start open.
+    }
+  }, []);
+  const toggleGroup = (key: string) =>
+    setCollapsed((c) => {
+      const next = c.includes(key) ? c.filter((x) => x !== key) : [...c, key];
+      try {
+        localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next));
+      } catch {
+        // Private mode: remembered for this visit only.
+      }
+      return next;
+    });
   const [view, setView] = useState<"list" | "timeline">("list");
   const [groupBy, setGroupBy] = useState<(typeof GOAL_GROUPS)[number]>("vision");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -837,25 +906,45 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
   const visionTitles = useMemo(() => new Map(visionList.map((v) => [v.id, v.title])), [visionList]);
   // Period filters match by overlap with each goal's dates (ADR-057).
   const periodMatch = { filter: period, today: data.today, custom };
-  const shown = useMemo(
-    () =>
-      sortGoals(
-        filterGoals(
-          data.goals,
-          {
-            status,
-            period: periodMatch,
-            visionId: visionId || null,
-            area: area || null,
-            habitId: habitId || null,
-            query,
-          },
-          visionList,
-        ),
-        sort,
+  const shown = useMemo(() => {
+    const sorted = sortGoals(
+      filterGoals(
+        data.goals,
+        {
+          status,
+          period: periodMatch,
+          visionId: visionId || null,
+          area: area || null,
+          habitId: habitId || null,
+          query,
+        },
+        visionList,
       ),
+      sort === "manual" ? "attention" : sort,
+    );
+    return sort === "manual" ? byOrder(sorted, order.goals, (x) => x.goal.id) : sorted;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- range derives from period/custom
-    [data.goals, status, period, custom, visionId, area, habitId, query, sort, visionList],
+  }, [
+    data.goals,
+    status,
+    period,
+    custom,
+    visionId,
+    area,
+    habitId,
+    query,
+    sort,
+    visionList,
+    order.goals,
+  ]);
+  const liveVisions = useMemo(
+    () =>
+      byOrder(
+        data.visions.filter((v) => v.vision.status !== "archived"),
+        order.visions,
+        (v) => v.vision.id,
+      ),
+    [data.visions, order.visions],
   );
   // The list reads by vision (each heading its goals), goals without one last; a vision
   // filter or the timeline keep the flat view.
@@ -867,7 +956,7 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
     goals: GoalSnapshot[];
   }[] => {
     if (groupBy === "vision") {
-      const live = data.visions.filter((v) => v.vision.status !== "archived");
+      const live = liveVisions;
       const ids = new Set(live.map((v) => v.vision.id));
       const home = (x: GoalSnapshot) => visionIdsOf(x.goal).find((id) => ids.has(id)) ?? null;
       return [
@@ -896,8 +985,39 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
       vision: null,
       goals: shown.filter((x) => keyOf(x) === k),
     }));
-  }, [data.visions, shown, groupBy, g]);
-  const goalItem = (s: GoalSnapshot) => {
+  }, [liveVisions, shown, groupBy, g]);
+  // Drag to reorder (visions, or goals within the list): shown at once, saved on release.
+  const dragFor = (kind: "goal" | "vision", id: string, list: string[]): DragProps => ({
+    draggable: true,
+    onDragStart: (e) => {
+      e.stopPropagation();
+      e.dataTransfer.effectAllowed = "move";
+      setDrag({ kind, id, moved: false });
+    },
+    onDragOver: (e) => {
+      if (!drag || drag.kind !== kind || drag.id === id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const ids = list.filter((x) => x !== drag.id);
+      ids.splice(ids.indexOf(id) + (list.indexOf(drag.id) < list.indexOf(id) ? 1 : 0), 0, drag.id);
+      if (ids.join() === list.join()) return;
+      const key = kind === "goal" ? "goals" : "visions";
+      setOrder((o) => ({ ...o, [key]: [...ids, ...o[key].filter((x) => !ids.includes(x))] }));
+      if (kind === "goal") setSort("manual");
+      if (!drag.moved) setDrag({ ...drag, moved: true });
+    },
+    onDrop: (e) => e.preventDefault(),
+    onDragEnd: () => {
+      if (drag?.moved) {
+        const key = drag.kind === "goal" ? "goals" : "visions";
+        void saveGoalsOrderAction({ [key]: order[key] }).then((r) => {
+          if (!r.ok) toast.error(errorText(t, r.error));
+        });
+      }
+      setDrag(null);
+    },
+  });
+  const goalItem = (s: GoalSnapshot, list?: string[]) => {
     const card = goalCard(s, visionTitles);
     const isSelected = selected?.kind === "goal" && selected.id === s.goal.id;
     const editable =
@@ -905,12 +1025,22 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
     return (
       <li
         key={s.goal.id}
+        onDoubleClick={() => setGoalDialog({ goal: s.goal })}
+        title={g.editHint}
+        {...(list ? dragFor("goal", s.goal.id, list) : {})}
         className={cn(
-          "relative rounded-2xl border bg-surface px-4 py-3.5 transition-colors hover:border-accent-line",
+          "group/goal relative rounded-2xl border bg-surface px-4 py-3.5 transition-colors hover:border-accent-line",
           isSelected ? "border-accent-line" : "border-border",
           s.goal.status !== "active" && "opacity-80",
+          drag?.id === s.goal.id && "opacity-50",
         )}
       >
+        {list && (
+          <GripVertical
+            aria-hidden
+            className="pointer-events-none absolute top-3 right-1 size-3.5 text-faint opacity-0 transition-opacity group-hover/goal:opacity-100"
+          />
+        )}
         <button
           type="button"
           onClick={() => open(isSelected ? null : { kind: "goal", id: s.goal.id })}
@@ -1074,7 +1204,7 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
       className="h-9 w-auto max-md:h-12 max-md:w-full"
       onChange={(e) => setSort(e.target.value as GoalSort)}
     >
-      {GOAL_SORTS.map((s) => (
+      {(["manual", ...GOAL_SORTS] as const).map((s) => (
         <option key={s} value={s}>
           {g.sort}: {g.sorts[s]}
         </option>
@@ -1321,7 +1451,7 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
         <>
           {/* Summary */}
           {!data.archived && (
-            <dl className="flex flex-wrap items-stretch divide-x divide-border rounded-2xl border border-border bg-surface text-[13px]">
+            <dl className="grid grid-cols-2 items-stretch divide-border rounded-2xl border border-border bg-surface text-[13px] sm:grid-cols-4 sm:divide-x">
               {(
                 [
                   [g.summary.active, summary.active, false],
@@ -1345,24 +1475,28 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
           )}
 
           {/* Visions: in the list each heads its own goals (below); a strip only otherwise. */}
-          {!data.archived && !(grouped && groupBy === "vision") && (
+          {!data.archived && view !== "timeline" && !(grouped && groupBy === "vision") && (
             <section aria-label={g.visions} className="flex flex-col gap-2">
               <h2 className="type-label text-faint">{g.visions}</h2>
               <div className="-mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1 lg:grid lg:grid-cols-3 lg:overflow-visible 2xl:grid-cols-4">
-                {data.visions
-                  .filter((v) => v.vision.status !== "archived")
-                  .map((v) => (
-                    <VisionCard
-                      key={v.vision.id}
-                      summary={v}
-                      selected={selected?.kind === "vision" && selected.id === v.vision.id}
-                      onOpen={() =>
-                        open(
-                          selected?.id === v.vision.id ? null : { kind: "vision", id: v.vision.id },
-                        )
-                      }
-                    />
-                  ))}
+                {liveVisions.map((v, _, all) => (
+                  <VisionCard
+                    key={v.vision.id}
+                    summary={v}
+                    onEdit={() => setVisionDialog({ vision: v.vision })}
+                    drag={dragFor(
+                      "vision",
+                      v.vision.id,
+                      all.map((x) => x.vision.id),
+                    )}
+                    selected={selected?.kind === "vision" && selected.id === v.vision.id}
+                    onOpen={() =>
+                      open(
+                        selected?.id === v.vision.id ? null : { kind: "vision", id: v.vision.id },
+                      )
+                    }
+                  />
+                ))}
                 <button
                   type="button"
                   onClick={() => setVisionDialog({ vision: null })}
@@ -1389,71 +1523,111 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
                   {data.goals.length ? g.noMatch : g.none}
                 </p>
               ) : grouped ? (
-                <div className="flex flex-col gap-6">
-                  {groups.map(({ key, label, vision, goals }) => (
-                    <section key={key} aria-label={label} className="flex flex-col gap-2.5">
-                      <header className="flex items-center gap-2.5 border-b border-border pb-2">
-                        {vision ? (
+                <div className="flex flex-col gap-3">
+                  {groups.map(({ key, label, vision, goals }) => {
+                    const closed = collapsed.includes(key);
+                    const visionIds = groups.flatMap((x) => (x.vision ? [x.vision.vision.id] : []));
+                    const goalIds = groups.flatMap((x) => x.goals.map((y) => y.goal.id));
+                    return (
+                      <section
+                        key={key}
+                        aria-label={label}
+                        className={cn(
+                          "flex flex-col gap-2.5 rounded-2xl border border-border bg-surface-2/40 p-3",
+                          drag?.id === vision?.vision.id && "opacity-50",
+                        )}
+                      >
+                        <header
+                          className={cn("group/head flex items-center gap-2", !closed && "pb-0.5")}
+                          {...(vision && groupBy === "vision"
+                            ? dragFor("vision", vision.vision.id, visionIds)
+                            : {})}
+                        >
                           <button
                             type="button"
-                            onClick={() =>
-                              open(
-                                selected?.id === vision.vision.id
-                                  ? null
-                                  : { kind: "vision", id: vision.vision.id },
-                              )
-                            }
-                            className="group flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                            onClick={() => toggleGroup(key)}
+                            aria-expanded={!closed}
+                            aria-label={closed ? g.expandGroup : g.collapseGroup}
+                            className="grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-active hover:text-fg"
                           >
-                            <IconTile icon={vision.vision.icon} size="sm" />
-                            <span className="min-w-0">
-                              <span className="block truncate text-[15px] font-medium group-hover:text-accent-text">
-                                {vision.vision.title}
-                              </span>
-                              <span className="block text-[12px] text-muted">
-                                {g.visionCounts(vision.active, vision.completed)}
-                                {vision.atRisk > 0 && (
-                                  <span className="text-approval-text">
-                                    {" "}
-                                    · {vision.atRisk} {g.health.at_risk.toLowerCase()}
-                                  </span>
-                                )}
-                              </span>
-                            </span>
+                            <ChevronRight
+                              aria-hidden
+                              className={cn("size-4 transition-transform", !closed && "rotate-90")}
+                            />
                           </button>
+                          {vision ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                open(
+                                  selected?.id === vision.vision.id
+                                    ? null
+                                    : { kind: "vision", id: vision.vision.id },
+                                )
+                              }
+                              onDoubleClick={() => setVisionDialog({ vision: vision.vision })}
+                              title={g.editHint}
+                              className="group flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                            >
+                              <IconTile icon={vision.vision.icon} size="sm" />
+                              <span className="min-w-0">
+                                <span className="block truncate text-[15px] font-medium group-hover:text-accent-text">
+                                  {vision.vision.title}
+                                </span>
+                                <span className="block text-[12px] text-muted">
+                                  {g.visionCounts(vision.active, vision.completed)}
+                                  {vision.atRisk > 0 && (
+                                    <span className="text-approval-text">
+                                      {" "}
+                                      · {vision.atRisk} {g.health.at_risk.toLowerCase()}
+                                    </span>
+                                  )}
+                                </span>
+                              </span>
+                            </button>
+                          ) : (
+                            <h3
+                              className="flex-1 cursor-pointer text-[14px] font-medium"
+                              onClick={() => toggleGroup(key)}
+                            >
+                              {label}
+                              <span className="ml-2 font-mono text-[12px] text-faint">
+                                {goals.length}
+                              </span>
+                            </h3>
+                          )}
+                          {groupBy === "vision" && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() =>
+                                setGoalDialog({
+                                  goal: null,
+                                  ...(vision ? { initial: { visionId: vision.vision.id } } : {}),
+                                })
+                              }
+                            >
+                              <Plus />
+                              {g.addGoal}
+                            </Button>
+                          )}
+                          {vision && groupBy === "vision" && (
+                            <GripVertical
+                              aria-hidden
+                              className="size-4 shrink-0 cursor-grab text-faint opacity-0 transition-opacity group-hover/head:opacity-100"
+                            />
+                          )}
+                        </header>
+                        {closed ? null : goals.length ? (
+                          <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:[&>li:last-child:nth-child(odd)]:col-span-2">
+                            {goals.map((x) => goalItem(x, goalIds))}
+                          </ul>
                         ) : (
-                          <h3 className="flex-1 text-[14px] font-medium">
-                            {label}
-                            <span className="ml-2 font-mono text-[12px] text-faint">
-                              {goals.length}
-                            </span>
-                          </h3>
+                          <p className="px-1 text-[13px] text-faint">{g.visionEmpty}</p>
                         )}
-                        {groupBy === "vision" && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setGoalDialog({
-                                goal: null,
-                                ...(vision ? { initial: { visionId: vision.vision.id } } : {}),
-                              })
-                            }
-                          >
-                            <Plus />
-                            {g.addGoal}
-                          </Button>
-                        )}
-                      </header>
-                      {goals.length ? (
-                        <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
-                          {goals.map(goalItem)}
-                        </ul>
-                      ) : (
-                        <p className="text-[13px] text-faint">{g.visionEmpty}</p>
-                      )}
-                    </section>
-                  ))}
+                      </section>
+                    );
+                  })}
                   {groupBy === "vision" && (
                     <button
                       type="button"
@@ -1466,7 +1640,14 @@ export function GoalsView({ data, workspaceId }: { data: GoalsWorkspace; workspa
                   )}
                 </div>
               ) : (
-                <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">{shown.map(goalItem)}</ul>
+                <ul className="grid grid-cols-1 gap-2.5 lg:grid-cols-2 lg:[&>li:last-child:nth-child(odd)]:col-span-2">
+                  {shown.map((x, _, all) =>
+                    goalItem(
+                      x,
+                      all.map((y) => y.goal.id),
+                    ),
+                  )}
+                </ul>
               )}
             </section>
             <aside className="flex min-w-0 flex-col gap-3">

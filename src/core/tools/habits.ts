@@ -168,6 +168,7 @@ export const createHabitTool: ToolDefinition = {
         startDate: h.startDate ?? today(env),
         // The model's emoji, else a deterministic one from the name; the user can change it.
         icon: h.icon ?? suggestHabitIcon(h.name),
+        group: h.group ?? null,
       },
       sourceOf(env.ctx),
     );
@@ -184,7 +185,7 @@ export const updateHabitTool: ToolDefinition = {
   capability: "habits",
   operation: "update",
   description:
-    'Change a habit (name, frequency, target, unit, days). "Change gym to 3 times per week" → target 3.',
+    'Change a habit (name, frequency, target, unit, days, section). "Change gym to 3 times per week" → target 3.',
   input: updateHabitInput,
   async describe(raw) {
     return { summary: `Update habit “${updateHabitInput.parse(raw).habit}”` };
@@ -204,6 +205,7 @@ export const updateHabitTool: ToolDefinition = {
           unit: u.unit,
           preferredDays: u.preferredDays,
           icon: u.icon,
+          group: u.group,
         });
     const notes = u.goals ? await syncHabitGoals(env, habit.id, u.goals) : [];
     return {
