@@ -334,4 +334,23 @@ describe("habits created in one turn", () => {
     const text = JSON.stringify(shown[0]!.payload);
     for (const name of ["Workout", "Read", "Meditate"]) expect(text).toContain(name);
   });
+
+  it("join the habits week an earlier turn left on screen", () => {
+    const created = (h: Habit): ToolCallOutcome => ({
+      status: "succeeded",
+      output: {},
+      display: { kind: "habits", progress: [habitProgress(h, [], TODAY)] },
+      actionId: null,
+      providerLabel: "elise_native",
+    });
+    const thread = { kind: "conversation" as const, id: "c" };
+    const turn1 = new WorkspaceSession(fakeAuth(), thread, emptyWorkspace());
+    turn1.present("habits.update", "call-1", created(habit("h1", "Workout")));
+    const turn2 = new WorkspaceSession(fakeAuth(), thread, turn1.state());
+    turn2.present("habits.update", "call-2", created(habit("h2", "Read")));
+    const shown = turn2.state().surfaces;
+    expect(shown).toHaveLength(1);
+    expect(JSON.stringify(shown[0]!.payload)).toContain("Workout");
+    expect(JSON.stringify(shown[0]!.payload)).toContain("Read");
+  });
 });

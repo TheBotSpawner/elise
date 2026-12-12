@@ -853,6 +853,7 @@ export const en = {
         pausedUntil: (date: string) => `Paused until ${date}`,
         icon: "Icon",
         description: "Description (optional)",
+        editHint: "Double-click to edit",
         descriptionHint: "Why you do it, how, or any detail you want to remember",
         iconHint: "One emoji (optional)",
         iconInvalid: "Use a single emoji",

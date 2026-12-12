@@ -863,6 +863,7 @@ export const es: Dictionary = {
         pausedUntil: (date: string) => `Pausado hasta el ${date}`,
         icon: "Ícono",
         description: "Descripción (opcional)",
+        editHint: "Doble clic para editar",
         descriptionHint: "Por qué lo hacés, cómo, o cualquier detalle que quieras recordar",
         iconHint: "Un emoji (opcional)",
         iconInvalid: "Usá un solo emoji",

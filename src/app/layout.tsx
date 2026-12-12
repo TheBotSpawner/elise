@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, Rajdhani, Share_Tech_Mono } from "next/font/google";
 import { cookies } from "next/headers";
 import { Toaster } from "sonner";
 
@@ -13,8 +13,14 @@ import { cn } from "@/lib/utils";
 
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
+// ADR-144: Rajdhani for headings, Inter for reading, Share Tech Mono for labels and figures.
+const sans = Inter({ variable: "--font-body", subsets: ["latin"] });
+const display = Rajdhani({
+  variable: "--font-heading",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+});
+const mono = Share_Tech_Mono({ variable: "--font-code", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
   title: { default: "ELISE", template: "%s · ELISE" },
@@ -53,7 +59,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       lang={locale}
       data-theme={theme}
       data-accent={accent}
-      className={cn(geistSans.variable, geistMono.variable, "h-full", theme === "dark" && "dark")}
+      className={cn(
+        sans.variable,
+        display.variable,
+        mono.variable,
+        "h-full",
+        theme === "dark" && "dark",
+      )}
       suppressHydrationWarning
     >
       <head>

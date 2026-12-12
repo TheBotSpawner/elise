@@ -290,8 +290,9 @@
   --color-good-soft: var(--good-soft);
   --color-ghost: var(--ghost-line);
   --color-axis: var(--axis);
-  --font-sans: var(--font-geist-sans), "Helvetica Neue", system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-body), "Helvetica Neue", system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+  --font-display: var(--font-heading), var(--font-body), system-ui, sans-serif;
   --ease-standard: var(--ease-standard);
   --ease-exit: var(--ease-exit);
   --radius-card: 16px;
@@ -310,6 +311,12 @@
     color: var(--fg);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+  }
+  /* ADR-144: headings speak in the HUD face; text stays in Inter. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
   }
   /* Keyboard focus: 2 px background gap + 1.5 px accent ring (reference nav state 02). */
   :focus-visible {

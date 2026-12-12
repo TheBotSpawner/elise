@@ -1298,11 +1298,40 @@ export function presentOps(drafts: SurfaceDraft[], at: string): WorkspaceOp[] {
  * A list shown now supersedes single-item cards of things it already contains (the task
  * created a moment ago, now in "Open items"), so the same item isn't on screen twice.
  */
+/**
+ * Kinds of Surface the workspace shows once: the goals overview and the habits week. A new one
+ * replaces the one on screen (any scope, any turn) instead of stacking a copy beside it.
+ */
+export const singleFamily = (s: Pick<SurfaceDraft, "type" | "source" | "payload">) =>
+  s.type === "goals_overview"
+    ? "goals"
+    : s.type === "visualization" &&
+        s.source?.capability === "habits" &&
+        (s.payload as { spec?: { type?: string } }).spec?.type === "streak"
+      ? "habits"
+      : null;
+
 export function supersededOps(
   state: WorkspaceState,
   drafts: SurfaceDraft[],
   at: string,
 ): WorkspaceOp[] {
+  const families = new Map(
+    drafts.flatMap((d) => {
+      const f = singleFamily(d);
+      return f ? [[f, d.id] as const] : [];
+    }),
+  );
+  const replaced = state.surfaces
+    .filter((s) => {
+      const f = singleFamily(s);
+      return f !== null && !s.pinned && families.has(f) && families.get(f) !== s.id;
+    })
+    .map((s) => ({ op: "dismiss" as const, id: s.id, at }));
+  return [...replaced, ...supersededTasks(state, drafts, at)];
+}
+
+function supersededTasks(state: WorkspaceState, drafts: SurfaceDraft[], at: string): WorkspaceOp[] {
   const listed = new Set(
     drafts
       .filter((d) => d.type === "task_list")

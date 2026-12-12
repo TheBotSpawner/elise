@@ -800,7 +800,7 @@ export function habitsVisual(
   const labels = vizText(locale);
   const rows = habits
     .filter((h) => h.week.days.length === 7)
-    .slice(0, 8)
+    .slice(0, 24)
     .map((h) => ({
       id: h.habitId,
       label: `${h.icon ? `${h.icon} ` : ""}${h.name}`.slice(0, 60) || "—",

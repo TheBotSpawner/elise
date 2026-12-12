@@ -10,7 +10,9 @@ export interface RuntimeLimits {
   maxToolCalls: number;
 }
 
-export const DEFAULT_LIMITS: RuntimeLimits = { maxModelTurns: 6, maxToolCalls: 12 };
+// A batch request ("update these 10 habits") needs its reads plus one write per item: 6 steps
+// and 12 calls cut it after four. Batched calls in one step keep the step count low.
+export const DEFAULT_LIMITS: RuntimeLimits = { maxModelTurns: 10, maxToolCalls: 40 };
 
 export interface ToolTrace {
   callId: string;
@@ -155,7 +157,7 @@ export async function* runElise(run: RunInput): AsyncGenerator<RuntimeEvent> {
           type: "message",
           role: "developer",
           content:
-            "This is the last step of this request: answer the user now from the tool results above, without calling tools. If something they asked couldn't be read, say exactly what.",
+            "This is the last step of this request: answer the user now from the tool results above, without calling tools. If something they asked couldn't be read, say exactly what. If changes they asked for weren't made yet, list them and say this request reached its step limit, so they can say “seguí” to finish them — never imply they were skipped on purpose.",
         });
         timing.toolsExposed = 0;
       }

@@ -2,7 +2,6 @@ import "server-only";
 
 import { executeToolCall, type ToolCallOutcome } from "@/core/agents/executor";
 import type { AnyToolDefinition, ToolDisplay } from "@/core/agents/tools";
-import type { HabitProgress } from "@/core/capabilities/habits";
 import { getOperation } from "@/core/capabilities/registry";
 import { AppError, toAppError, toPublicError } from "@/core/errors";
 import type { ThreadRef } from "@/core/interaction";
@@ -21,6 +20,7 @@ import {
   approvalDecidedOps,
   presentOps,
   reconcileOps,
+  singleFamily,
   supersededOps,
   surfacesFromOutcome,
 } from "@/core/workspace/from-results";
@@ -257,11 +257,6 @@ export class WorkspaceSession implements WorkspacePort {
   private onActivity: ((step: ActivityStep, parent: string | null) => void) | null = null;
   /** The top-level tool call running now (orchestration steps nest under it). */
   current: string | null = null;
-  /**
-   * The habits shown by this turn's writes, and where: "agregame estos hábitos" adds them to one
-   * Surface instead of one card per habit.
-   */
-  private turnHabits: { id: string; progress: HabitProgress[] } | null = null;
 
   constructor(
     private readonly auth: AuthContext,
@@ -342,34 +337,34 @@ export class WorkspaceSession implements WorkspacePort {
       locale: this.auth.profile?.locale,
       timezone: this.auth.profile?.timezone,
     };
-    // Habits written this turn (created, checked in…): they join the Surface the first one
-    // opened, the newest version of each habit replacing the older.
+    // Habits written (created, edited, checked in…), this turn or an earlier one: they join the
+    // habits week already on screen, the newest version of each habit replacing the older.
     const habits =
       !query && !reconciled.length && !holder && outcome.status === "succeeded"
         ? outcome.display?.kind === "habits"
           ? outcome.display.progress
           : null
         : null;
-    const joined =
-      habits && this.turnHabits
-        ? this.value.surfaces.find((s) => s.id === this.turnHabits!.id)
-        : undefined;
-    if (habits && joined && this.turnHabits && outcome.status === "succeeded") {
-      const byId = new Map(this.turnHabits.progress.map((h) => [h.habitId, h]));
-      for (const h of habits) byId.set(h.habitId, h);
-      const progress = [...byId.values()];
-      const [merged] = surfacesFromOutcome(
-        toolName,
-        { ...outcome, display: { kind: "habits", progress } },
-        opts,
-      );
-      if (merged) {
-        this.turnHabits.progress = progress;
+    const joined = habits
+      ? this.value.surfaces.findLast((s) => singleFamily(s) === "habits")
+      : undefined;
+    if (habits && joined) {
+      const [fresh] = surfacesFromOutcome(toolName, outcome, opts);
+      if (fresh && singleFamily(fresh) === "habits") {
+        type Spec = { rows: { id: string }[] };
+        const old = (joined.payload as { spec: Spec }).spec;
+        const next = (fresh.payload as { spec: Spec }).spec;
+        const byId = new Map(old.rows.map((r) => [r.id, r]));
+        for (const r of next.rows) byId.set(r.id, r);
         this.apply([
           {
             op: "update",
             id: joined.id,
-            patch: { title: merged.title, payload: merged.payload, changedAt: at },
+            patch: {
+              title: fresh.title,
+              payload: { spec: { ...next, rows: [...byId.values()] } },
+              changedAt: at,
+            },
             at,
           },
         ]);
@@ -476,7 +471,6 @@ export class WorkspaceSession implements WorkspacePort {
       ...supersededOps(this.value, drafts, at),
       ...presentOps(drafts, at),
     ]);
-    if (habits && drafts.length === 1) this.turnHabits = { id: drafts[0]!.id, progress: habits };
     return holder
       ? [holder.id]
       : reconciled.length

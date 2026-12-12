@@ -787,7 +787,12 @@ function HabitRow({
         drag?.dragging && "opacity-50",
       )}
     >
-      <div className="flex items-center gap-3">
+      {/* Double-click the header edits (the day cells below keep their own clicks). */}
+      <div
+        className="flex items-center gap-3"
+        onDoubleClick={habit.archived ? undefined : onEdit}
+        title={habit.archived ? undefined : w.editHint}
+      >
         {drag?.draggable && (
           <GripVertical
             aria-hidden
@@ -1630,7 +1635,7 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
               ))}
             </ul>
           )}
-          <aside className="flex flex-col gap-3">
+          <aside className="flex flex-col gap-3 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">
             {selected ? (
               <HabitDetail
                 key={selected.id}
