@@ -38,6 +38,7 @@ describe("native module registry", () => {
       "goals",
       "finance",
       "habits",
+      "nutrition",
     ]);
     for (const k of keys)
       for (const t of [es, en]) {

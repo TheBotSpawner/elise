@@ -597,6 +597,75 @@ export type HabitEntryRow = {
   updated_at: Ts;
 };
 
+export type NutritionFoodRow = {
+  id: string;
+  workspace_id: string;
+  kind: "custom" | "external";
+  source: "user" | "usda" | "off" | "label";
+  source_ref: string | null;
+  name: string;
+  brand: string | null;
+  barcode: string | null;
+  base_unit: "g" | "ml";
+  nutrients: Json;
+  servings: Json;
+  density: number | null;
+  meta: Json;
+  favorite: boolean;
+  created_at: Ts;
+  updated_at: Ts;
+  archived_at: Ts | null;
+};
+
+export type NutritionEntryRow = {
+  id: string;
+  workspace_id: string;
+  entry_date: string;
+  logged_time: string | null;
+  meal: string;
+  food_id: string | null;
+  name: string;
+  brand: string | null;
+  quantity: number;
+  unit: string;
+  amount: number;
+  base_unit: "g" | "ml";
+  nutrients: Json;
+  estimated: boolean;
+  food_source: "user" | "usda" | "off" | "label";
+  note: string | null;
+  source: NativeSource;
+  client_key: string | null;
+  created_at: Ts;
+  updated_at: Ts;
+};
+
+export type NutritionWaterRow = {
+  id: string;
+  workspace_id: string;
+  entry_date: string;
+  ml: number;
+  source: NativeSource;
+  client_key: string | null;
+  created_at: Ts;
+};
+
+export type NutritionDayRow = {
+  workspace_id: string;
+  day: string;
+  status: "complete" | "reopened";
+  notes: Json;
+  updated_at: Ts;
+};
+
+export type NutritionTargetRow = {
+  id: string;
+  workspace_id: string;
+  effective_from: string;
+  targets: Json;
+  created_at: Ts;
+};
+
 export type GoalRow = {
   id: string;
   workspace_id: string;
@@ -2141,6 +2210,14 @@ export type Database = {
       >;
       habits: Table<HabitRow, "workspace_id" | "name" | "frequency_type">;
       habit_entries: Table<HabitEntryRow, "workspace_id" | "habit_id" | "entry_date">;
+      nutrition_foods: Table<NutritionFoodRow, "workspace_id" | "kind" | "source" | "name">;
+      nutrition_entries: Table<
+        NutritionEntryRow,
+        "workspace_id" | "entry_date" | "meal" | "name" | "quantity" | "unit" | "amount"
+      >;
+      nutrition_water: Table<NutritionWaterRow, "workspace_id" | "entry_date" | "ml">;
+      nutrition_days: Table<NutritionDayRow, "workspace_id" | "day" | "status">;
+      nutrition_targets: Table<NutritionTargetRow, "workspace_id" | "effective_from" | "targets">;
       goals: Table<GoalRow, "workspace_id" | "title">;
       goal_links: Table<GoalLinkRow, "workspace_id" | "goal_id" | "resource_type" | "resource_id">;
       visions: Table<VisionRow, "workspace_id" | "title">;

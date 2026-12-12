@@ -8,6 +8,8 @@ export type CapabilityKey =
   | "calendar"
   | "knowledge"
   | "habits"
+  /** Nutrition (ADR-145): the person's food diary, water, foods and targets. */
+  | "nutrition"
   | "lists"
   | "goals"
   | "notes"

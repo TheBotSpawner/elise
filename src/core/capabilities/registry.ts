@@ -147,6 +147,27 @@ const CAPABILITIES: Record<CapabilityKey, CapabilityDefinition> = {
       delete: { kind: "destructive", risk: "high", defaultApproval: "always_ask" },
     },
   },
+  // Nutrition (ADR-145): ELISE's own diary; logging is an everyday write (retries never duplicate).
+  nutrition: {
+    key: "nutrition",
+    status: "available",
+    internal: true,
+    operations: {
+      searchFoods: READ,
+      getFood: READ,
+      getDay: READ,
+      getPeriod: READ,
+      getTargets: READ,
+      createFood: WRITE,
+      log: WRITE,
+      updateEntry: WRITE,
+      copy: WRITE,
+      logWater: WRITE,
+      setDay: WRITE,
+      setTargets: WRITE,
+      deleteEntries: { kind: "destructive", risk: "medium", defaultApproval: "ask_when_uncertain" },
+    },
+  },
   lists: {
     key: "lists",
     status: "available",

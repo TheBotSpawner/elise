@@ -42,7 +42,7 @@ import { listSpaces } from "./knowledge-service";
 const today = (auth: AuthContext) => todayIn(auth.profile.timezone);
 
 /** Only native capability tools can be called from My Elise screens. */
-const NATIVE_TOOL = /^(habits|goals|lists|notes|shopping)\.[a-zA-Z]+$/;
+const NATIVE_TOOL = /^(habits|goals|lists|notes|shopping|nutrition)\.[a-zA-Z]+$/;
 
 export async function nativeAction(
   auth: AuthContext,
@@ -338,6 +338,8 @@ export type HabitStatusFilter = "active" | "paused" | "archived";
 
 export interface HabitsWorkspace {
   habits: Habit[];
+  /** In the active view: the paused ones, shown apart at the bottom (never lost from sight). */
+  paused: Habit[];
   entries: HabitEntry[];
   range: HabitRange;
   today: string;
@@ -393,11 +395,12 @@ export async function habitsWorkspace(
     q.status === "archived"
       ? archived
       : all.filter((h) => (q.status === "paused" ? !h.active : h.active));
+  const paused = q.status === "active" ? all.filter((h) => !h.active) : [];
   const range = habitRange(q.view, q.date ?? day, q.custom);
   const window = entriesWindow(range, day);
   const [entries, goals] = await Promise.all([
     provider.entries(
-      habits.map((h) => h.id),
+      [...habits, ...paused].map((h) => h.id),
       window.from,
       window.to,
     ),
@@ -405,6 +408,7 @@ export async function habitsWorkspace(
   ]);
   return {
     habits,
+    paused,
     entries,
     range,
     today: day,

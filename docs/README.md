@@ -58,6 +58,7 @@ These documents are the source of truth for product and architecture decisions. 
 | ADR-142 | ELISE como servidor OAuth propio (CIMD, PKCE, tokens opacos por recurso), MCP sin sesión y REST v1 sobre el mismo ejecutor; borrar o archivar se aprueba en ELISE; apagado por defecto, migración 071 sin aplicar |
 | ADR-143 | Atajo global de voz activado por defecto en Desktop (Ctrl+Shift+Espacio); segunda mirada estricta: la llamada tiene que sonar al nombre, sin latencia extra; `look` en el log |
 | ADR-144 | Tipografía HUD: Rajdhani en títulos, Inter en texto, Share Tech Mono en etiquetas y cifras (web y Desktop) |
+| ADR-145 | Módulo Nutrición (fase 1): diario con instantáneas inmutables, motor determinístico (desconocido ≠ cero), USDA FDC + Open Food Facts, agua, metas versionadas, herramientas de chat/MCP; migración 072 sin aplicar |
 | ADR-117 | Broadlink found by Desktop (local hello; the engine in WSL2 only sees DHCP), published IR profiles (SmartIR) before learning |
 | ADR-118 | Smart Life / Tuya: remotes already set up in Smart Life imported as ready devices, sent through Tuya's cloud (dev-linked account; consumer OAuth blocked), off by default |
 | ADR-119 | Smart Life / Tuya multiusuario: cada persona conecta SU cuenta por el OAuth oficial de Tuya (H5, su centro de datos), tokens cifrados por conexión, dispositivos de nube sin hub (migración 067), aislamiento por workspace |

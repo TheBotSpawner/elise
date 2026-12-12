@@ -137,6 +137,8 @@ const serverEnvSchema = z.object({
   ELISE_DESKTOP_DOWNLOAD_CHANNEL: z.enum(["stable", "beta"]).optional(),
   /** Market data (ADR-074): Financial Modeling Prep, server-only. Unset: no market tools. */
   FMP_API_KEY: z.string().min(1).optional(),
+  /** Nutrition (ADR-145): USDA FoodData Central key. Unset: DEMO_KEY (30 req/h per IP, dev only). */
+  USDA_FDC_API_KEY: z.string().min(1).optional(),
   /** Music (ADR-042): a Spotify app (Web API + Web Playback SDK). Redirect defaults to the app URL. */
   SPOTIFY_CLIENT_ID: z.string().min(1).optional(),
   SPOTIFY_CLIENT_SECRET: z.string().min(1).optional(),

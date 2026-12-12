@@ -32,6 +32,9 @@ const SUPERSEDES: Readonly<Record<string, readonly string[]>> = {
   "structured.analyze": ["knowledge.search", "structured.query"],
   // "El último publicado" answered: the turn's searches and listings were the way there.
   "structured.latest": ["knowledge.search", "structured.query", "structured.analyze"],
+  // Accounts and categories looked up to file a movement were the way there, not the answer.
+  "finance.createTransaction": ["finance.listAccounts", "finance.listCategories"],
+  "finance.updateTransaction": ["finance.listAccounts", "finance.listCategories"],
 };
 
 export interface TurnPresentation {

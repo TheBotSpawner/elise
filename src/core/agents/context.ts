@@ -3,6 +3,7 @@ import { explicitStructured } from "./tool-selection";
 import type { SentAttachment, SpreadsheetSummary } from "../attachments/model";
 import type { CapabilityKey } from "../capabilities/types";
 import { memoryLines, type MemoryContext } from "../memory/model";
+import { NUTRITION_SIGNAL } from "../nutrition/search";
 import { DEFAULT_PERSONALITY, personalitySection, type ElisePersonality } from "../personality";
 import type { RecallResult } from "../recall/model";
 import { describeNow } from "../time";
@@ -266,6 +267,14 @@ const WEATHER_GUIDANCE = `Weather (weather.* tools):
  * Market data vs web (ADR-074): structured data says what happened, the web may say why.
  * The provider never shows: the model calls markets.* and web.* by capability.
  */
+/** Nutrition (ADR-145): ELISE finds and logs; core/nutrition computes every number. */
+const NUTRITION_GUIDANCE = `Nutrition (nutrition.* tools; the user's food diary in ELISE):
+- "Desayuné tres huevos y dos tostadas" → nutrition.searchFoods for each food (same response), pick the best match, then ONE nutrition.log with every item. Prefer the user's own/recent foods (favorite, source user) for habitual things ("la proteína que tomo siempre"). Corrections in the sentence win ("200 g de pollo, no, 250" → 250 only).
+- Never invent or estimate nutrition values: they come from the chosen food. Never add up calories or macros yourself: use the numbers the tools return.
+- Ask only when it changes the numbers and context can't tell: raw vs cooked rice/meat, a brand when products differ a lot. Otherwise choose and say in one line what you chose. Guessed quantities ("un plato", from a photo) → estimated true.
+- Water the user drinks → nutrition.logWater (never as a food). "¿Cómo vengo hoy?" → nutrition.getDay. Weekly reviews, averages, trends → nutrition.getPeriod (one call).
+- A day without entries is "not logged", not zero. Observations, not diagnoses: no medical claims, no compensatory fasting, restriction or extra exercise after going over a target. No supplement or medication dosing advice.`;
+
 const MARKETS_GUIDANCE = `Public markets (stocks, ETFs, indices — markets.* tools; never the user's own Finance):
 - Prices and movements → structured data first, never web search: no ticker given → markets.search (never invent a symbol); then "¿cómo está X hoy?", "¿a cuánto está?", "el máximo de hoy" → markets.getQuote; "esta semana", "este mes", "en el año" → markets.getHistory with that period. Use their computed numbers; never calculate changes yourself.
 - "¿Por qué cayó/subió X hoy?" → markets.getQuote AND web.searchNews (recency "day") in the SAME response: the quote says what happened, the news may say why. Separate the confirmed movement from likely causes; if no source ties the move to one cause, say so.
@@ -566,6 +575,7 @@ export function buildContextPackage(input: ContextInput): ContextPackage {
   )
     sections.push(NATIVE_GUIDANCE);
   if (input.availableCapabilities.includes("finance")) sections.push(FINANCE_GUIDANCE);
+  if (NUTRITION_SIGNAL.test(input.userMessage)) sections.push(NUTRITION_GUIDANCE);
   if (input.availableCapabilities.includes("music")) sections.push(MUSIC_GUIDANCE);
   if (input.availableCapabilities.includes("structured")) {
     sections.push(STRUCTURED_GUIDANCE);

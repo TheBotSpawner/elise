@@ -33,7 +33,9 @@ describe("external scopes", () => {
     ])
       expect(externalToolByName(name)).toBeNull();
     expect(
-      EXTERNAL_TOOL_LIST.every((t) => /^(tasks|lists|notes|habits|goals|finance)_/.test(t.name)),
+      EXTERNAL_TOOL_LIST.every((t) =>
+        /^(tasks|lists|notes|habits|goals|finance|nutrition)_/.test(t.name),
+      ),
     ).toBe(true);
   });
 
@@ -42,7 +44,7 @@ describe("external scopes", () => {
       ["tasks:read", "finance:write"],
     );
     expect(normalizeScopes(undefined)).toEqual([]);
-    expect(ALL_SCOPES).toHaveLength(18);
+    expect(ALL_SCOPES).toHaveLength(21);
   });
 });
 

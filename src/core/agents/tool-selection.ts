@@ -1,5 +1,6 @@
 import type { AnyToolDefinition } from "./tools";
 import { namesAList } from "../capabilities/lists";
+import { NUTRITION_SIGNAL } from "../nutrition/search";
 
 /**
  * Which tools a turn sees (ADR-025). ELISE has ~150 tools; sending all of them on every model
@@ -153,6 +154,8 @@ const SIGNALS: readonly [string, { test(message: string): boolean }][] = [
     /\b(metas?|objetivos?|goals?|visi[oó]n(es)?|visions?|logros?|c[oó]mo (vengo|voy)|how am i doing|progreso|avance)\b/i,
   ],
   ["habits", /\b(h[aá]bitos?|habits?|rachas?|streaks?|check-?in|gym|gimnasio|entren\w*)\b/i],
+  // Nutrition (ADR-145): eating, drinking water, foods, calories and macros.
+  ["nutrition", NUTRITION_SIGNAL],
   ["lists", /\b(listas?|lists?|compras|shopping|packing|valija|supermercado)\b/i],
   ["notes", /\b(notas?|notes?|anot\w*|apunt[aá]\w*)\b/i],
   [

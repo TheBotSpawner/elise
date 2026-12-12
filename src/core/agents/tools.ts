@@ -62,6 +62,7 @@ import type { KnowledgeManager } from "../knowledge/admin";
 import type { KnowledgeReader } from "../knowledge/model";
 import type { LatLng, LocationCapability } from "../location/model";
 import type { MarketsPort } from "../markets/model";
+import type { NutritionPort } from "../nutrition/port";
 import type { ElisePersonality } from "../personality";
 import type { CapabilityBinding, ProviderKey } from "../providers/types";
 import type { RecallReader, RecallResult } from "../recall/model";
@@ -149,6 +150,8 @@ export interface CapabilityProviders {
   /** ELISE's own index (read) and its administration (ADR-035). */
   knowledge: KnowledgeReader & KnowledgeManager;
   habits: HabitsProvider;
+  /** Nutrition (ADR-145): the person's diary store plus public food sources. */
+  nutrition: NutritionPort;
   goals: GoalsProvider;
   lists: ListsProvider;
   notes: NotesProvider;

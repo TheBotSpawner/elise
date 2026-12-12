@@ -37,6 +37,7 @@ import { MEETING_TOOLS } from "@/core/tools/meeting";
 import { METHOD_TOOLS } from "@/core/tools/methods";
 import { MUSIC_TOOLS } from "@/core/tools/music";
 import { NOTE_TOOLS } from "@/core/tools/notes";
+import { NUTRITION_TOOLS } from "@/core/tools/nutrition";
 import { PLANNING_TOOLS } from "@/core/tools/planning";
 import { SCHEDULE_TOOLS } from "@/core/tools/schedules";
 import { SETTINGS_TOOLS } from "@/core/tools/settings";
@@ -115,6 +116,7 @@ import { locationCapability } from "./location-service";
 import { marketsCapability, readWatchlist, writeWatchlist } from "./markets-service";
 import { methodStore } from "./methods-service";
 import { syncNoteToKnowledge } from "./notes-knowledge";
+import { nutritionPortFor } from "./nutrition-service";
 import { catchUpRecall } from "./recall-service";
 import { settingsStore } from "./settings-service";
 import { shoppingCapability } from "./shopping-service";
@@ -134,6 +136,7 @@ export const toolRegistry = new ToolRegistry().register(
   ...KNOWLEDGE_TOOLS,
   ...KNOWLEDGE_ADMIN_TOOLS,
   ...HABIT_TOOLS,
+  ...NUTRITION_TOOLS,
   ...GOAL_TOOLS,
   ...LIST_TOOLS,
   ...NOTE_TOOLS,
@@ -583,6 +586,10 @@ function providerFactory(
     team_messaging(binding) {
       if (binding.providerKey !== "slack") throw unsupported("team_messaging", binding);
       return slackProviderFor(auth, binding);
+    },
+    // Nutrition (ADR-145): the person's diary (RLS) plus USDA and Open Food Facts.
+    nutrition() {
+      return nutritionPortFor(auth);
     },
     // The user's own timers (ADR-045) and alarms (ADR-100): personal, through RLS.
     time() {

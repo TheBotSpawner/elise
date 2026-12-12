@@ -34,6 +34,7 @@ export const APP_ROUTES = [
   "/my-elise/lists/[id]",
   "/my-elise/methods",
   "/my-elise/notes",
+  "/my-elise/nutrition",
   "/my-elise/shortcuts",
   "/my-elise/tasks",
   "/my-elise/time",

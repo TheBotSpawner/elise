@@ -1196,6 +1196,9 @@ function HabitDetail({
 
 // ── Workspace ────────────────────────────────────────────────────────────────
 
+/** The paused group folds by default, so the remembered list stores when it's open. */
+const PAUSED_OPEN = "\u0000paused:open";
+
 export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; workspaceId: string }) {
   const { t } = useI18n();
   const desktop = useIsDesktop();
@@ -1313,7 +1316,8 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
   const groupNames = [
     ...new Set(data.habits.map((h) => h.group).filter((x): x is string => Boolean(x))),
   ];
-  // Sections, collapsible and remembered on this device; none until a habit has one.
+  // Sections, collapsible and remembered on this device; none until a habit has one. The paused
+  // group starts folded: it's in the list unless the person opened it.
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   useEffect(() => {
     try {
@@ -1340,8 +1344,14 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
     (h) => !q.trim() || h.name.toLowerCase().includes(q.trim().toLowerCase()),
   );
   const stats = useMemo(
-    () => new Map(data.habits.map((h) => [h.id, habitStats(h, entries, range, today)])),
-    [data.habits, entries, range, today],
+    () =>
+      new Map(
+        [...data.habits, ...(data.paused ?? [])].map((h) => [
+          h.id,
+          habitStats(h, entries, range, today),
+        ]),
+      ),
+    [data.habits, data.paused, entries, range, today],
   );
   const weekly = useMemo(
     () => new Map(data.habits.map((h) => [h.id, habitProgress(h, entries, today).week])),
@@ -1358,7 +1368,8 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
     [data.habits, entries, range, today],
   );
   const delta = rateDelta(summary.rate, previous.rate);
-  const selected = data.habits.find((h) => h.id === selectedId) ?? null;
+  const selected =
+    [...data.habits, ...(data.paused ?? [])].find((h) => h.id === selectedId) ?? null;
   const showRisk = containsToday(range, today) || range.view !== "week";
 
   const go = (r: HabitRange) =>
@@ -1723,6 +1734,53 @@ export function HabitsView({ data, workspaceId }: { data: HabitsWorkspace; works
                   </section>
                 );
               })}
+              {(data.paused ?? []).length > 0 && (
+                // Paused habits stay in sight: last, folded by default, dimmed.
+                <section className="flex flex-col gap-2.5 opacity-60 transition-opacity hover:opacity-100">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(PAUSED_OPEN)}
+                    aria-expanded={closedGroups.includes(PAUSED_OPEN)}
+                    className="flex items-center gap-2 border-b border-border pb-1.5 text-left text-[14px] font-medium hover:text-accent-text"
+                  >
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "size-4 text-muted transition-transform",
+                        closedGroups.includes(PAUSED_OPEN) && "rotate-90",
+                      )}
+                    />
+                    {w.pausedGroup}
+                    <span className="font-mono text-[12px] text-faint">{data.paused.length}</span>
+                  </button>
+                  {closedGroups.includes(PAUSED_OPEN) && (
+                    <ul className="flex flex-col gap-2.5">
+                      {data.paused.map((h) => (
+                        <HabitRow
+                          key={h.id}
+                          habit={h}
+                          stats={stats.get(h.id)!}
+                          entries={entries}
+                          range={range}
+                          today={today}
+                          selected={h.id === selectedId}
+                          risk={null}
+                          write={write}
+                          edit={(habit, cell, el) =>
+                            setEditor({ habit, cell, rect: el.getBoundingClientRect() })
+                          }
+                          onOpen={() => setSelectedId(h.id === selectedId ? null : h.id)}
+                          onEdit={() => setEditing(h)}
+                          goMonth={(m) => go(habitRange("month", `${m}-01`))}
+                          goals={(data.goals.links[h.id] ?? []).map(
+                            (l) => data.goals.goals.find((g) => g.id === l.goalId)?.title ?? "",
+                          )}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
             </div>
           )}
           <aside className="flex flex-col gap-3 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">

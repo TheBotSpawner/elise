@@ -227,3 +227,57 @@ export async function removeChatAttachments(workspaceId: string, paths: string[]
   paths.forEach((p) => assertChatOwned(workspaceId, p));
   if (paths.length) await createAdminClient().storage.from(CHAT_ATTACHMENTS_BUCKET).remove(paths);
 }
+
+// ── Note images ─────────────────────────────────────────────────────────────
+
+/** Images inside notes: private, one folder per workspace, served only through ELISE. */
+export const NOTE_IMAGES_BUCKET = "note-images";
+export const NOTE_IMAGE_TYPES: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
+export const NOTE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
+
+const noteImagePath = (workspaceId: string, file: string) => {
+  if (!/^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/.test(file))
+    throw new AppError("NOT_FOUND", "That image doesn't exist");
+  return `workspace/${workspaceId}/notes/${file}`;
+};
+
+export async function uploadNoteImage(
+  workspaceId: string,
+  file: string,
+  bytes: Uint8Array,
+  mime: string,
+) {
+  const admin = createAdminClient();
+  const put = () =>
+    admin.storage.from(NOTE_IMAGES_BUCKET).upload(noteImagePath(workspaceId, file), bytes, {
+      contentType: mime,
+      upsert: false,
+    });
+  let { error } = await put();
+  // First image ever on this server: the private bucket is created on demand.
+  if (error && /bucket not found/i.test(error.message)) {
+    await admin.storage.createBucket(NOTE_IMAGES_BUCKET, {
+      public: false,
+      fileSizeLimit: NOTE_IMAGE_MAX_BYTES,
+      allowedMimeTypes: Object.keys(NOTE_IMAGE_TYPES),
+    });
+    ({ error } = await put());
+  }
+  if (error) throw new AppError("INTERNAL_ERROR", "Could not store the image", { cause: error });
+}
+
+export async function downloadNoteImage(
+  workspaceId: string,
+  file: string,
+): Promise<Uint8Array | null> {
+  const { data, error } = await createAdminClient()
+    .storage.from(NOTE_IMAGES_BUCKET)
+    .download(noteImagePath(workspaceId, file));
+  if (error || !data) return null;
+  return new Uint8Array(await data.arrayBuffer());
+}

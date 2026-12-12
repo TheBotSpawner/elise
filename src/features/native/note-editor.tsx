@@ -1,11 +1,13 @@
 "use client";
 
+import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
   Bold,
   Code,
+  ImagePlus,
   Italic,
   Link2,
   List,
@@ -16,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -28,6 +31,18 @@ import { cn } from "@/lib/utils";
  */
 
 const isSafeLink = (href: string) => /^(https?:\/\/|mailto:)/i.test(href);
+
+/** Images live in the person's own private storage, served by ELISE (or a plain https URL). */
+const isNoteImage = (src: string) => /^(\/api\/notes\/images\/[\w.-]+|https:\/\/)/.test(src);
+
+async function uploadImage(file: File): Promise<string> {
+  const body = new FormData();
+  body.append("file", file);
+  const res = await fetch("/api/notes/images", { method: "POST", body });
+  const json = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!res.ok || !json.url) throw new Error(json.error ?? String(res.status));
+  return json.url;
+}
 
 function ToolButton({
   icon: Icon,
@@ -59,7 +74,15 @@ function ToolButton({
   );
 }
 
-function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
+function Toolbar({
+  editor,
+  onLink,
+  onImage,
+}: {
+  editor: Editor;
+  onLink: () => void;
+  onImage: () => void;
+}) {
   const { t } = useI18n();
   const x = t.native.notes.toolbar;
   const s = useEditorState({
@@ -113,6 +136,7 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
         onClick={() => chain().toggleItalic().run()}
       />
       <ToolButton icon={Link2} label={x.link} active={s.link} onClick={onLink} />
+      <ToolButton icon={ImagePlus} label={x.image} onClick={onImage} />
       <span className="mx-1 h-5 w-px bg-border" aria-hidden />
       <ToolButton
         icon={List}
@@ -170,12 +194,27 @@ export function NoteEditor({
   const [linking, setLinking] = useState<string | null>(null);
   const linkInput = useRef<HTMLInputElement>(null);
   const openLink = useRef<() => void>(() => {});
+  const fileInput = useRef<HTMLInputElement>(null);
+  const insertImages = useRef<(files: File[], pos?: number) => void>(() => {});
   const editor = useEditor({
     // Next renders on the server first: the editor mounts on the client only.
     immediatelyRender: false,
     extensions: [
       StarterKit.configure({
         link: { openOnClick: false, autolink: true, isAllowedUri: (url) => isSafeLink(url) },
+      }),
+      Image.configure({
+        allowBase64: false,
+        HTMLAttributes: { class: "note-image", loading: "lazy" },
+      }).extend({
+        // Only ELISE's own note images or https: never data:, file: or javascript: sources.
+        parseHTML: () => [
+          {
+            tag: "img[src]",
+            getAttrs: (el) =>
+              isNoteImage((el as HTMLElement).getAttribute("src") ?? "") ? null : false,
+          },
+        ],
       }),
       Markdown,
     ],
@@ -187,6 +226,22 @@ export function NoteEditor({
         "aria-multiline": "true",
         role: "textbox",
         class: "prose-elise px-4 py-3 text-[15px] leading-[1.65]",
+      },
+      // Pasted or dropped pictures are uploaded and placed where they landed.
+      handlePaste: (_view, e) => {
+        const files = [...(e.clipboardData?.files ?? [])].filter((f) =>
+          f.type.startsWith("image/"),
+        );
+        if (!files.length) return false;
+        insertImages.current(files);
+        return true;
+      },
+      handleDrop: (view, e) => {
+        const files = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+        if (!files.length) return false;
+        e.preventDefault();
+        insertImages.current(files, view.posAtCoords({ left: e.clientX, top: e.clientY })?.pos);
+        return true;
       },
       handleKeyDown: (_view, e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -207,6 +262,28 @@ export function NoteEditor({
   // Ctrl/Cmd+K inside the editor opens the same link field as the toolbar.
   useEffect(() => {
     openLink.current = startLink;
+    insertImages.current = async (files, pos) => {
+      if (!editor) return;
+      for (const file of files) {
+        try {
+          const src = await uploadImage(file);
+          const at = pos ?? editor.state.selection.to;
+          editor
+            .chain()
+            .focus()
+            .insertContentAt(at, { type: "image", attrs: { src, alt: file.name } })
+            .run();
+        } catch (e) {
+          toast.error(
+            e instanceof Error && e.message === "TOO_LARGE"
+              ? x.imageTooLarge
+              : e instanceof Error && e.message === "UNSUPPORTED_TYPE"
+                ? x.imageType
+                : x.imageFailed,
+          );
+        }
+      }
+    };
   });
   const applyLink = () => {
     if (!editor || linking === null) return;
@@ -220,7 +297,21 @@ export function NoteEditor({
 
   return (
     <div className="note-editor flex min-h-0 flex-col rounded-xl border border-border-strong bg-surface focus-within:border-accent">
-      {editor && <Toolbar editor={editor} onLink={startLink} />}
+      {editor && (
+        <Toolbar editor={editor} onLink={startLink} onImage={() => fileInput.current?.click()} />
+      )}
+      <input
+        ref={fileInput}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length) insertImages.current(files);
+        }}
+      />
       {linking !== null && (
         <form
           className="flex items-center gap-2 border-b border-border px-3 py-2"

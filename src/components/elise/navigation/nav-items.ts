@@ -11,6 +11,7 @@ import {
   StickyNote,
   Target,
   Timer,
+  Utensils,
   Wallet,
   Zap,
   type LucideIcon,
@@ -49,6 +50,7 @@ export const SECTIONS: { key: SectionKey; href: string }[] = [
 export const MY_ELISE_ICONS = {
   tasks: CheckSquare,
   habits: Repeat,
+  nutrition: Utensils,
   lists: ListChecks,
   goals: Target,
   notes: StickyNote,

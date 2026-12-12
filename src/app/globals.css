@@ -719,3 +719,14 @@ html[data-resuming] .elise-home {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+
+/* Images inside notes (pasted, dropped or attached): fit the column, never overflow. */
+.prose-elise img.note-image {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-border);
+}
+.prose-elise img.note-image.ProseMirror-selectednode {
+  outline: 2px solid var(--color-accent);
+}

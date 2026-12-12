@@ -6,7 +6,15 @@ import type { CapabilityKey } from "../capabilities/types";
  * allowlist over ELISE's own tool registry: the same tools Chat and the UI run, nothing new.
  * Anything not listed here (email, calendar, home, knowledge admin, imports…) is unreachable.
  */
-export const EXTERNAL_DOMAINS = ["tasks", "lists", "notes", "habits", "goals", "finance"] as const;
+export const EXTERNAL_DOMAINS = [
+  "tasks",
+  "lists",
+  "notes",
+  "habits",
+  "goals",
+  "finance",
+  "nutrition",
+] as const;
 export type ExternalDomain = (typeof EXTERNAL_DOMAINS)[number] & CapabilityKey;
 
 export const EXTERNAL_TOOLS: Record<ExternalDomain, readonly string[]> = {
@@ -45,6 +53,22 @@ export const EXTERNAL_TOOLS: Record<ExternalDomain, readonly string[]> = {
     "archive",
     "restore",
     "delete",
+  ],
+  // Nutrition (ADR-145): the whole diary, for weekly reviews from Claude or ChatGPT.
+  nutrition: [
+    "searchFoods",
+    "getFood",
+    "getDay",
+    "getPeriod",
+    "getTargets",
+    "log",
+    "updateEntry",
+    "copy",
+    "logWater",
+    "setDay",
+    "createFood",
+    "setTargets",
+    "deleteEntries",
   ],
   // Bookkeeping only: records, never moves money. Imports, undo, books and rates stay in ELISE.
   finance: [

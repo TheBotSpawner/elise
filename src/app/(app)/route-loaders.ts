@@ -28,6 +28,7 @@ import { load as myEliseLists } from "./my-elise/lists/load";
 import { load as myElise } from "./my-elise/load";
 import { load as myEliseMethods } from "./my-elise/methods/load";
 import { load as myEliseNotes } from "./my-elise/notes/load";
+import { load as myEliseNutrition } from "./my-elise/nutrition/load";
 import { load as myEliseShortcuts } from "./my-elise/shortcuts/load";
 import { load as myEliseTasks } from "./my-elise/tasks/load";
 import type { RouteLoader } from "./route-contract";
@@ -74,6 +75,7 @@ export const ROUTE_LOADERS: Partial<Record<AppRoute, RouteLoader<unknown>>> = {
   "/my-elise/finance/sources": myEliseFinanceSources,
   "/my-elise/goals": myEliseGoals,
   "/my-elise/habits": myEliseHabits,
+  "/my-elise/nutrition": myEliseNutrition,
   "/my-elise/lists": myEliseLists,
   "/my-elise/lists/[id]": myEliseListsId,
   "/my-elise/methods": myEliseMethods,

@@ -239,7 +239,9 @@ export function GoalSummary({
       <div className="flex items-start gap-3">
         <IconTile icon={card.icon} size={compact ? "sm" : "md"} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14.5px] font-medium">{card.title}</p>
+          <p className="line-clamp-2 text-[14.5px] font-medium break-words" title={card.title}>
+            {card.title}
+          </p>
           {!compact && context && <p className="truncate text-[12.5px] text-muted">{context}</p>}
         </div>
         <HealthBadge state={card.health} reached={card.reached && card.status === "active"} />

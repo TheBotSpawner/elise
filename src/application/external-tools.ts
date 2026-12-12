@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { executeToolCall, type ToolCallOutcome } from "@/core/agents/executor";
+import { getCapability } from "@/core/capabilities/registry";
 import { AppError } from "@/core/errors";
 import {
   EXTERNAL_DOMAINS,
@@ -108,7 +109,10 @@ export async function listExternalTools(caller: ExternalCaller): Promise<Externa
   const bindings = await createExecutorPorts(caller.auth).loadBindings();
   const available = availableCapabilities(bindings);
   const tools = EXTERNAL_TOOL_LIST.filter(
-    (t) => hasScope(caller.grant.scopes, t.scope) && available.has(t.domain),
+    (t) =>
+      hasScope(caller.grant.scopes, t.scope) &&
+      // Internal capabilities (Nutrition) need no binding: ELISE itself implements them.
+      (available.has(t.domain) || getCapability(t.domain).internal === true),
   ).map((t): ExternalToolSpec => {
     const tool = toolRegistry.get(t.tool)!;
     return {

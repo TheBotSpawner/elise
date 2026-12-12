@@ -354,3 +354,32 @@ describe("habits created in one turn", () => {
     expect(JSON.stringify(shown[0]!.payload)).toContain("Read");
   });
 });
+
+describe("movements filed one by one", () => {
+  it("join one list instead of a card each", () => {
+    const session = new WorkspaceSession(
+      fakeAuth(),
+      { kind: "conversation", id: "c" },
+      emptyWorkspace(),
+    );
+    session.apply([{ op: "turn", at: AT }]);
+    const tx = (id: string) =>
+      ({
+        status: "succeeded",
+        output: {},
+        display: {
+          kind: "finance_transaction",
+          change: "created",
+          transaction: { id, type: "expense", amount: "10", currency: "ARS", date: TODAY },
+        },
+      }) as unknown as ToolCallOutcome;
+    for (const id of ["t1", "t2", "t3", "t4", "t5"])
+      session.present("finance.createTransaction", `call-${id}`, tx(id));
+    const shown = session.state().surfaces;
+    expect(shown).toHaveLength(1);
+    const display = (shown[0]!.payload as { display: { kind: string; transactions: unknown[] } })
+      .display;
+    expect(display.kind).toBe("finance_transactions");
+    expect(display.transactions).toHaveLength(5);
+  });
+});

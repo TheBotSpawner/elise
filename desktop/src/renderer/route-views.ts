@@ -26,6 +26,7 @@ import { View as myEliseListsId } from "@/app/(app)/my-elise/lists/[id]/view";
 import { View as myEliseLists } from "@/app/(app)/my-elise/lists/view";
 import { View as myEliseMethods } from "@/app/(app)/my-elise/methods/view";
 import { View as myEliseNotes } from "@/app/(app)/my-elise/notes/view";
+import { View as myEliseNutrition } from "@/app/(app)/my-elise/nutrition/view";
 import { View as myEliseShortcuts } from "@/app/(app)/my-elise/shortcuts/view";
 import { View as myEliseTasks } from "@/app/(app)/my-elise/tasks/view";
 import { View as myEliseTime } from "@/app/(app)/my-elise/time/view";
@@ -82,6 +83,7 @@ export const ROUTE_VIEWS: Partial<Record<AppRoute, RouteView>> = {
   "/my-elise/finance/sources": myEliseFinanceSources,
   "/my-elise/goals": myEliseGoals,
   "/my-elise/habits": myEliseHabits,
+  "/my-elise/nutrition": myEliseNutrition,
   "/my-elise/lists": myEliseLists,
   "/my-elise/lists/[id]": myEliseListsId,
   "/my-elise/methods": myEliseMethods,

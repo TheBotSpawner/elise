@@ -371,6 +371,51 @@ export class WorkspaceSession implements WorkspacePort {
         return [joined.id];
       }
     }
+    // Movements filed one by one ("cargá estos 5") join one list instead of a card each.
+    const tx =
+      !query &&
+      !reconciled.length &&
+      !holder &&
+      outcome.status === "succeeded" &&
+      outcome.display?.kind === "finance_transaction" &&
+      outcome.display.change !== "shown"
+        ? outcome.display.transaction
+        : null;
+    const txHost = tx
+      ? this.value.surfaces.findLast((s) => {
+          if (s.type !== "result" || s.query) return false;
+          const d = (s.payload as { display?: ToolDisplay }).display;
+          return (
+            (d?.kind === "finance_transaction" && d.change !== "shown") ||
+            d?.kind === "finance_transactions"
+          );
+        })
+      : undefined;
+    if (tx && txHost) {
+      const d = (txHost.payload as { display: ToolDisplay }).display;
+      const prior =
+        d.kind === "finance_transaction"
+          ? [d.transaction]
+          : d.kind === "finance_transactions"
+            ? d.transactions
+            : [];
+      const rows = [...prior.filter((t) => t.id !== tx.id), tx];
+      this.apply([
+        {
+          op: "update",
+          id: txHost.id,
+          patch: {
+            payload: {
+              ...(txHost.payload as object),
+              display: { kind: "finance_transactions", transactions: rows, total: rows.length },
+            },
+            changedAt: at,
+          },
+          at,
+        },
+      ]);
+      return [txHost.id];
+    }
     const raw =
       reconciled.length || holder || change?.operation === "deleted"
         ? []
