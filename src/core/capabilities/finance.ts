@@ -1560,6 +1560,14 @@ export const balancesInput = z
       .optional()
       .describe('An account name as the user said it ("Mercado Pago"). Omit for every account.'),
     asOf: isoDate.optional().describe("The balance at the end of this day. Omit for today."),
+    actual: z
+      .string()
+      .trim()
+      .max(40)
+      .optional()
+      .describe(
+        'The real balance the user reports for that account, as they wrote it ("$336.818,45"): ELISE computes the exact difference and the adjustment movement. Use it to reconcile ("alinealo con la realidad", "en el banco tengo X").',
+      ),
   })
   .strict();
 

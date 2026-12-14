@@ -54,7 +54,13 @@ import {
 import { isSingleEmoji } from "../emoji";
 import { AppError } from "../errors";
 import { cleanCategoryName, duplicateCategory, planCombine } from "../finance/combine";
-import { addAmounts, formatMoney } from "../finance/money";
+import {
+  addAmounts,
+  compareAmounts,
+  formatMoney,
+  parseAmount,
+  subtractAmounts,
+} from "../finance/money";
 import { buildFinanceReport } from "../finance/report";
 import { resolvePeriod } from "../periods";
 import { parseExternalRef } from "../providers/refs";
@@ -454,9 +460,11 @@ export const getBalancesTool: ToolDefinition = {
     const rows = await nativeFeature(p.accountBalances?.bind(p))(asOf);
     const balances = accountBalances(accounts, rows, asOf);
     const locale = env.ctx.locale;
+    const reconcile = input.actual ? reconciliation(balances, input.actual, asOf) : undefined;
     return {
       output: {
         asOf,
+        ...(reconcile ? { reconcile } : {}),
         accounts: balances.map(({ account: a, rows: r, beforeOpening }) => ({
           account: a.name,
           type: a.type,
@@ -496,6 +504,42 @@ export const getBalancesTool: ToolDefinition = {
     };
   },
 };
+
+/**
+ * "En el banco tengo X": the exact difference with the recorded balance and the one movement that
+ * closes it, computed here (never by the model). One account and its own currency only.
+ */
+export function reconciliation(balances: AccountBalances[], actual: string, asOf: string) {
+  if (balances.length !== 1)
+    return { error: "Reconciling needs exactly one account: ask which one." };
+  const { account, rows } = balances[0]!;
+  const parsed = parseAmount(actual, null);
+  if (!parsed || !account.currency)
+    return { error: `"${actual}" isn't an amount ELISE can read: ask for it again.` };
+  const real = parsed.negative ? `-${parsed.amount}` : parsed.amount;
+  const recorded = rows.find((r) => r.currency === account.currency)?.balance ?? "0";
+  const difference = subtractAmounts(real, recorded);
+  const sign = compareAmounts(difference, "0");
+  return {
+    actual: real,
+    recorded,
+    difference,
+    currency: account.currency,
+    adjustment:
+      sign === 0
+        ? null
+        : {
+            type: sign > 0 ? "income" : "expense",
+            amount: sign > 0 ? difference : difference.replace(/^-/, ""),
+            currency: account.currency,
+            account: account.name,
+            date: asOf,
+            description: "Ajuste de saldo",
+          },
+    instructions:
+      "adjustment is the exact movement that makes ELISE match the real balance. When they asked to reconcile or align it, create exactly that with finance.createTransaction (status completed) — never ask them for the difference. adjustment null: it already matches. They may prefer fixing the opening balance instead: offer it in one short line only if no movements were counted.",
+  };
+}
 
 /** Each account with its balance rows (one per currency; zero in its currency when it has none). */
 export function accountBalances(

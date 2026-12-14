@@ -63,12 +63,24 @@ export function Combobox({
       const below = window.innerHeight - r.bottom - 12;
       const above = r.top - 12;
       const up = below < 200 && above > below;
+      // Inside a dialog that moves (its entry animation, drag-to-close), "fixed" is relative to
+      // that dialog, not the screen: measure where 0,0 lands and place from there.
+      let dx = 0;
+      let dy = 0;
+      const el = list.current;
+      if (el) {
+        Object.assign(el.style, { position: "fixed", left: "0px", top: "0px", transform: "none" });
+        const o = el.getBoundingClientRect();
+        dx = o.left;
+        dy = o.top;
+      }
       setPlace({
         position: "fixed",
-        left: r.left,
+        left: r.left - dx,
         width: r.width,
         maxHeight: Math.min(288, up ? above : below),
-        ...(up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }),
+        top: (up ? r.top - 6 : r.bottom + 6) - dy,
+        transform: up ? "translateY(-100%)" : "none",
       });
     };
     update();
