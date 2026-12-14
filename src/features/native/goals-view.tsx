@@ -52,6 +52,7 @@ import {
   HealthBadge,
   ProgressRing,
   ringTone,
+  shownPercent,
   useGoalFormat,
   VisionIcon,
 } from "./goal-parts";
@@ -750,7 +751,12 @@ function Timeline({
           </div>
           {[...groups.entries()].map(([group, items]) => (
             <div key={group} className="mb-3">
-              <p className="mb-1 truncate text-[12px] font-medium text-muted">{group}</p>
+              <p
+                className="mb-1 line-clamp-2 w-[34%] pr-3 text-[12px] font-medium break-words text-muted"
+                title={group}
+              >
+                {group}
+              </p>
               {items.map(({ s, w }) => {
                 const card = goalCard(s, new Map());
                 return (
@@ -760,7 +766,10 @@ function Timeline({
                     onClick={() => onOpen(s.goal.id)}
                     className="grid w-full grid-cols-[34%_minmax(0,1fr)] items-center gap-0 rounded-lg py-1 text-left hover:bg-active"
                   >
-                    <span className="truncate pr-3 text-[13px]">
+                    <span
+                      className="line-clamp-2 pr-3 text-[13px] break-words"
+                      title={s.goal.title}
+                    >
                       {s.goal.icon ? `${s.goal.icon} ` : ""}
                       {s.goal.title}
                     </span>
@@ -784,6 +793,13 @@ function Timeline({
                           )}
                           style={{ width: `${card.percent ?? 0}%` }}
                         />
+                      </span>
+                      {/* The number beside the bar: color alone doesn't say how far along. */}
+                      <span
+                        className="absolute top-0 pl-2 text-[11px] whitespace-nowrap text-muted tabular-nums"
+                        style={{ left: `calc(${pos(w.to)} + 4px)` }}
+                      >
+                        {shownPercent(card) === null ? fmt.value(card) : `${shownPercent(card)}%`}
                       </span>
                       {s.goal.targetDate && s.goal.targetDate !== s.goal.periodEnd && (
                         <span

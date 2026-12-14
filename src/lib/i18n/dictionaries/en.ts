@@ -715,7 +715,8 @@ export const en = {
     enable: "Enable",
     disable: "Disable",
     tag: "My ELISE",
-    enabledToast: (name: string) => `${name} is back in My ELISE.`,
+    openHint: "Double-click to open",
+    enabledToast: (name: string) => `${name} is now in My ELISE.`,
     disabledToast: (name: string) => `${name} is hidden from My ELISE.`,
     toggle: (name: string) => `Show ${name} in My ELISE`,
     descriptions: {
@@ -2794,8 +2795,8 @@ export const en = {
       connectBody:
         "The sheet stays the source of truth. ELISE reads it, keeps up to date and never writes to it.",
     },
-    importFile: "Import CSV or Excel",
-    importFileHint: "CSV or .xlsx · up to 20 MB",
+    importFile: "Import CSV, Excel or PDF",
+    importFileHint: "CSV, .xlsx or a bank statement PDF · up to 20 MB",
     importSheet: "Import from Google Sheets",
     connectSheet: "Connect Google Sheet",
     connected: "Connected sources",

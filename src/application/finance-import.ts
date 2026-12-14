@@ -38,12 +38,18 @@ import {
   type Named,
   type Resolution,
 } from "@/core/finance/resolve";
+import { statementTable } from "@/core/finance/statement";
 import { getAIProvider } from "@/infrastructure/ai";
 import {
   isBackgroundConfigured,
   TriggerDevBackgroundRuntime,
 } from "@/infrastructure/background/trigger/runtime";
-import { parseSpreadsheet, spreadsheetKind } from "@/infrastructure/finance/spreadsheet";
+import {
+  isPdf,
+  parseSpreadsheet,
+  pdfPages,
+  spreadsheetKind,
+} from "@/infrastructure/finance/spreadsheet";
 import { logger } from "@/infrastructure/observability/logger";
 import { GoogleSheetsClient } from "@/infrastructure/providers/google/sheets";
 import { createAdminClient } from "@/infrastructure/supabase/admin";
@@ -122,6 +128,36 @@ export interface ImportPreviewView extends FinancePreview {
   connectedSource: string | null;
 }
 
+/** A PDF statement, once read, becomes this CSV beside it: later steps never re-read it. */
+const STATEMENT_TABLE = ".statement.csv";
+
+async function readStatement(auth: AuthContext, imp: ImportRow, bytes: Uint8Array) {
+  const ai = (() => {
+    try {
+      return getAIProvider();
+    } catch {
+      return null;
+    }
+  })();
+  const table = await statementTable(ai, await pdfPages(bytes));
+  const csv = table.rows
+    .map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(","))
+    .join("\n");
+  const path = `${imp.file_path}${STATEMENT_TABLE}`;
+  await uploadFinanceImport(auth.workspaceId, path, new TextEncoder().encode(csv), "text/csv");
+  await auth.db
+    .from("imports")
+    .update({ file_path: path })
+    .eq("id", imp.id)
+    .eq("workspace_id", auth.workspaceId);
+  logger.info("finance_import_statement", {
+    import_id: imp.id,
+    rows: table.rows.length - 1,
+    dropped: table.dropped,
+  });
+  return { ...imp, file_path: path };
+}
+
 async function own(db: Db, workspaceId: string, importId: string) {
   const { data } = await db
     .from("imports")
@@ -188,16 +224,23 @@ export async function prepareFileImport(
   auth: AuthContext,
   file: { name: string; size: number; type: string | null },
 ) {
-  const kind = spreadsheetKind(file.name, file.type);
+  const pdf = isPdf(file.name, file.type);
+  const kind = pdf ? "csv" : spreadsheetKind(file.name, file.type);
   if (!kind) {
-    throw new AppError("VALIDATION_ERROR", "Use a CSV or .xlsx file", { recovery: "review" });
+    throw new AppError("VALIDATION_ERROR", "Use a CSV, .xlsx or PDF file", { recovery: "review" });
   }
   if (file.size <= 0 || file.size > MAX_IMPORT_BYTES) {
     throw new AppError("VALIDATION_ERROR", "Files up to 20 MB", { recovery: "review" });
   }
   const { importId, path } = await createFileImport(auth, file.name, kind);
   const upload = await createFinanceUploadUrl(auth.workspaceId, path);
-  return { importId, path: upload.path, token: upload.token };
+  // The bucket predates PDFs: the original travels as plain bytes (only its name says PDF).
+  return {
+    importId,
+    path: upload.path,
+    token: upload.token,
+    contentType: pdf ? "application/octet-stream" : null,
+  };
 }
 
 async function createFileImport(auth: AuthContext, name: string, kind: "csv" | "xlsx") {
@@ -241,11 +284,16 @@ export async function analyzeAttachmentImport(
     .maybeSingle();
   if (!row || row.status === "uploading")
     throw new AppError("NOT_FOUND", "That attachment isn't available", { recovery: "review" });
-  const kind = spreadsheetKind(row.name, row.mime_type);
+  const pdf = isPdf(row.name, row.mime_type);
+  const kind = pdf ? "csv" : spreadsheetKind(row.name, row.mime_type);
   if (!kind)
-    throw new AppError("VALIDATION_ERROR", "Only CSV and .xlsx files can be imported to Finance", {
-      recovery: "review",
-    });
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Only CSV, .xlsx and PDF files can be imported to Finance",
+      {
+        recovery: "review",
+      },
+    );
   const bytes = await downloadChatAttachment(auth.workspaceId, row.storage_path);
   // Only what the bytes prove is reported as a broken upload — never a partial preview.
   if (!bytes || bytes.byteLength === 0 || bytes.byteLength !== row.size_bytes)
@@ -260,7 +308,12 @@ export async function analyzeAttachmentImport(
   if (bytes.byteLength > MAX_IMPORT_BYTES)
     throw new AppError("VALIDATION_ERROR", "Files up to 20 MB", { recovery: "review" });
   const { importId, path } = await createFileImport(auth, row.name, kind);
-  await uploadFinanceImport(auth.workspaceId, path, bytes, row.mime_type);
+  await uploadFinanceImport(
+    auth.workspaceId,
+    path,
+    bytes,
+    pdf ? "application/octet-stream" : row.mime_type,
+  );
   const inspection = await inspectImport(auth, importId);
   const preview = await previewFinanceImport(auth, importId, inspection.mapping);
   logger.info("finance_import_attachment", {
@@ -371,14 +424,18 @@ export async function inspectImport(
   sheet?: string,
 ): Promise<ImportInspection> {
   const started = Date.now();
-  const imp = await own(auth.db, auth.workspaceId, importId);
+  let imp = await own(auth.db, auth.workspaceId, importId);
   if (imp.status !== "uploading" && imp.status !== "uploaded")
     throw new AppError("CONFLICT", "This import already ran", { recovery: "review" });
 
   let sameFile: ImportInspection["sameFile"] = null;
   if (imp.source_type !== "google_sheets" && imp.file_path) {
     const bytes = await downloadFinanceImport(auth.workspaceId, imp.file_path);
-    const hash = createHash("sha256").update(bytes).digest("hex");
+    // A statement read once keeps the original PDF's hash (its table is the model's reading).
+    const hash =
+      imp.file_path.endsWith(STATEMENT_TABLE) && imp.file_hash
+        ? imp.file_hash
+        : createHash("sha256").update(bytes).digest("hex");
     const { data: previous } = await auth.db
       .from("imports")
       .select("completed_at, imported_rows")
@@ -396,6 +453,7 @@ export async function inspectImport(
       .update({ file_hash: hash, status: "uploaded" })
       .eq("id", importId)
       .eq("workspace_id", auth.workspaceId);
+    if (imp.file_path.toLowerCase().endsWith(".pdf")) imp = await readStatement(auth, imp, bytes);
   }
 
   const loaded = await loadRows(auth, imp, sheet);

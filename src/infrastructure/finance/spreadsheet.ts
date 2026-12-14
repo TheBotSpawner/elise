@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import readXlsxFile from "read-excel-file/node";
+import { extractText, getDocumentProxy } from "unpdf";
 
 import { AppError } from "@/core/errors";
 import { MAX_FINANCE_IMPORT_ROWS, parseCsv, type Cell } from "@/core/finance/import";
@@ -119,5 +120,23 @@ export async function parseSpreadsheet(
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw unreadable(error);
+  }
+}
+
+/** A bank statement as PDF: read by ELISE into a table (core/finance/statement). */
+export const isPdf = (fileName: string, mimeType?: string | null) =>
+  fileName.toLowerCase().endsWith(".pdf") || mimeType === "application/pdf";
+
+/** The PDF's text, page by page (no OCR: a scanned statement has none). */
+export async function pdfPages(bytes: Uint8Array): Promise<string[]> {
+  try {
+    const pdf = await getDocumentProxy(bytes.slice());
+    const { text } = await extractText(pdf, { mergePages: false });
+    return text;
+  } catch (cause) {
+    throw new AppError("VALIDATION_ERROR", "This doesn't look like a readable PDF", {
+      recovery: "review",
+      cause,
+    });
   }
 }

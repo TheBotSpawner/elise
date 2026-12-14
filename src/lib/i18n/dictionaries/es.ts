@@ -724,7 +724,8 @@ export const es: Dictionary = {
     enable: "Activar",
     disable: "Desactivar",
     tag: "Mi ELISE",
-    enabledToast: (name: string) => `${name} volvió a Mi ELISE.`,
+    openHint: "Doble clic para abrir",
+    enabledToast: (name: string) => `${name} ya está en Mi ELISE.`,
     disabledToast: (name: string) => `${name} se ocultó de Mi ELISE.`,
     toggle: (name: string) => `Mostrar ${name} en Mi ELISE`,
     descriptions: {
@@ -2829,8 +2830,8 @@ export const es: Dictionary = {
       connectBody:
         "La planilla sigue siendo la fuente de verdad. ELISE la lee, se mantiene al día y nunca escribe en ella.",
     },
-    importFile: "Importar CSV o Excel",
-    importFileHint: "CSV o .xlsx · hasta 20 MB",
+    importFile: "Importar CSV, Excel o PDF",
+    importFileHint: "CSV, .xlsx o extracto del banco en PDF · hasta 20 MB",
     importSheet: "Importar desde Google Sheets",
     connectSheet: "Conectar Google Sheet",
     connected: "Fuentes conectadas",

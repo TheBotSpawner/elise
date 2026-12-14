@@ -94,7 +94,7 @@ export function SourcesView({
           <input
             ref={file}
             type="file"
-            accept=".csv,.tsv,.txt,.xlsx"
+            accept=".csv,.tsv,.txt,.xlsx,.pdf"
             className="sr-only"
             tabIndex={-1}
             onChange={(e) => {

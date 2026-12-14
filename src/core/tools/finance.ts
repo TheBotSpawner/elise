@@ -1146,7 +1146,9 @@ export const updateCategoryTool: ToolDefinition = {
 
 const importFileInput = z
   .object({
-    attachment: z.uuid().describe("The id of a CSV or .xlsx file attached in this conversation."),
+    attachment: z
+      .uuid()
+      .describe("The id of a CSV, .xlsx or bank statement PDF attached in this conversation."),
   })
   .strict();
 
@@ -1160,7 +1162,7 @@ export const importFileTool: ToolDefinition = {
   capability: "finance",
   operation: "importFile",
   description:
-    '"Importá esto a mis finanzas", "cargame estos movimientos", "pasá este Excel a Finanzas" with a CSV/.xlsx attached: analyzes the attached file (all of it, from the stored original) with the Finance importer and shows an import card. Use it instead of reading rows yourself; never ask to re-attach a file you have.',
+    '"Importá esto a mis finanzas", "cargame estos movimientos", "pasá este Excel a Finanzas", "importá este resumen del banco" with a CSV/.xlsx or a bank statement PDF attached: analyzes the attached file (all of it, from the stored original) with the Finance importer and shows an import card. Use it instead of reading rows yourself; never ask to re-attach a file you have.',
   input: importFileInput,
   route: nativeOnly,
   async describe(raw, env) {

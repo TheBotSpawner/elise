@@ -22,6 +22,8 @@ export const MODEL_POLICY = {
   study_evaluate: { tier: "fast", reasoning: "low" },
   recall_summary: { tier: "background" },
   finance_mapping: { tier: "background" },
+  /** Reading a bank statement PDF into movements: every amount is then checked against it. */
+  finance_statement: { tier: "standard", reasoning: "low" },
   structured_mapping: { tier: "background" },
   /**
    * Structuring a described procedure into a Method draft (ADR-040, ADR-059): rare, user-asked,

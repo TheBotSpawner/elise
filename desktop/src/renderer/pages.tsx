@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentProps } from "react";
 
 import { MY_ELISE_ICONS } from "@/components/elise/navigation/nav-items";
+import { EliseLoader } from "@/components/shared/elise-loader";
 import { PageContainer, PageHeader } from "@/components/shared/page";
 import type { HomeSnapshot, HomeState } from "@/core/home/model";
 import { VIEW_ONLY_ROUTES, type RouteMatch } from "@/core/platform/app-routes";
@@ -15,13 +16,18 @@ import { ROUTE_VIEWS } from "./route-views";
 import { useDesktopRouter } from "./router";
 import { LoadFailed, NeedsConnection, NotFoundScreen, StaleNote } from "./screens";
 
+function PageLoading() {
+  const { t } = useI18n();
+  return <EliseLoader label={t.common.loading} />;
+}
+
 /** Inicio: exactly the web's Home (same loader, same ChatSurface). */
 export function HomeRoute() {
   const { search } = useDesktopRouter();
   const page = usePageData<{ key: string; props: ComponentProps<typeof ChatSurface> }>(
     `/${search}`,
   );
-  if (page.status === "loading") return null;
+  if (page.status === "loading") return <PageLoading />;
   if (page.status === "offline") return <NeedsConnection onRetry={page.reload} />;
   if (page.status === "not_available") return <NotFoundScreen />;
   if (page.status !== "ready") return <LoadFailed onRetry={page.reload} />;
@@ -92,7 +98,7 @@ export function HogarRoute() {
     };
   }, [data, cloudDown, live, applied, c.home]);
 
-  if (page.status === "loading") return null;
+  if (page.status === "loading") return <PageLoading />;
   if (page.status === "offline") return <NeedsConnection onRetry={page.reload} />;
   if (page.status === "not_available") return <NotFoundScreen />;
   if (!data || !snapshot) return <LoadFailed onRetry={page.reload} />;
@@ -125,7 +131,7 @@ export function RoutePage({ match, path }: { match: RouteMatch; path: string }) 
   }, [redirect, navigate]);
   if (!View) return <NotFoundScreen />;
   if (!data) return <View />;
-  if (page.status === "loading" || redirect) return null;
+  if (page.status === "loading" || redirect) return <PageLoading />;
   if (page.status === "offline") return <NeedsConnection onRetry={page.reload} />;
   if (page.status === "not_available") return <NotFoundScreen />;
   if (page.status === "error") return <LoadFailed onRetry={page.reload} />;

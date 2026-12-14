@@ -7,7 +7,12 @@ import { toast } from "sonner";
 import { MY_ELISE_ICONS } from "@/components/elise/navigation/nav-items";
 import { InfoTip } from "@/components/shared/info-tip";
 import { Switch } from "@/components/ui/switch";
-import { availableModules, type ModuleStates, type NativeModuleKey } from "@/core/modules/registry";
+import {
+  availableModules,
+  moduleDefinition,
+  type ModuleStates,
+  type NativeModuleKey,
+} from "@/core/modules/registry";
 import { fold } from "@/core/providers/catalog";
 import type { Dictionary } from "@/lib/i18n";
 import { errorText } from "@/lib/i18n";
@@ -95,7 +100,13 @@ export function MyEliseSection({
           const name = t.capabilities[key];
           return (
             <li key={key}>
+              {/* Double-click an active module to open it (the switch keeps its own click). */}
               <div
+                onDoubleClick={(e) => {
+                  if (on && !(e.target as HTMLElement).closest("button"))
+                    router.push(moduleDefinition(key).route);
+                }}
+                title={on ? m.openHint : undefined}
                 className={cn(
                   "flex h-full min-h-14 items-center gap-3 px-4 py-2.5 transition-colors sm:rounded-2xl sm:border sm:bg-surface sm:py-3",
                   on ? "sm:border-border" : "sm:border-dashed sm:border-border",

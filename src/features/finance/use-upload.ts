@@ -26,7 +26,7 @@ export function useFinanceUpload() {
       const { error } = await createClient()
         .storage.from("finance-imports")
         .uploadToSignedUrl(prepared.value.path, prepared.value.token, f, {
-          contentType: f.type || "application/octet-stream",
+          contentType: prepared.value.contentType ?? (f.type || "application/octet-stream"),
         });
       if (error) {
         toast.error(t.errors.codes.INTERNAL_ERROR);
