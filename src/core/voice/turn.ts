@@ -244,8 +244,17 @@ export function looksComplete(text: string): boolean {
 const OPEN_REQUEST =
   /^(?:(?:elise|eli|che|bueno|dale|ok|hola)[\s,.]+)*(?:(?:agrega|anota|agenda|recorda|busca|pone|pasa|manda|crea|suma|deci|conta|mostra|abri|escribi)(?:me|le|les|nos|melo|mela)|necesito|quiero|podrias|podes|add|remind me|find|show me|send|create|i need|i want)(?:[\s,.]+(?:por favor|porfa|elise|eli|please))*[\s,.!?]*$/;
 
+/**
+ * "Agregame 40,73 dólares neozelandeses": an amount with nothing about what it is yet. The
+ * person is about to say it ("…de nafta", "…que gasté en el súper"); cutting there was the
+ * interruption of 2026-12-15.
+ */
+const AMOUNT_ONLY =
+  /^(?:(?:elise|eli|che|bueno|dale|ok)[\s,.]+)*(?:agrega|anota|suma|carga|pone|registra)(?:me|le|nos)?[\s,.]+(?:[\d.,]+|punto|coma|con|y|mil|millones?|dolares?|pesos?|euros?|reales?|usd|ars|nzd|eur|neozelandeses?|americanos?|argentinos?|uruguayos?|chilenos?|[\s,.$])+[\s,.!?]*$/;
+
 export function isOpenRequest(text: string): boolean {
-  return OPEN_REQUEST.test(text.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""));
+  const t = text.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return OPEN_REQUEST.test(t) || (/\d/.test(t) && AMOUNT_ONLY.test(t));
 }
 
 /** The provisional transcript's verdict on the phrase so far. */

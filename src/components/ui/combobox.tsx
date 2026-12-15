@@ -69,8 +69,12 @@ export function Combobox({
       let dy = 0;
       const el = list.current;
       if (el) {
+        // Put the style back: when the place comes out the same, React does not rewrite it,
+        // and the probe's 0,0 would stay (the list stuck in the corner on the second open).
+        const before = el.style.cssText;
         Object.assign(el.style, { position: "fixed", left: "0px", top: "0px", transform: "none" });
         const o = el.getBoundingClientRect();
+        el.style.cssText = before;
         dx = o.left;
         dy = o.top;
       }

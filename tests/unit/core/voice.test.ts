@@ -1623,6 +1623,8 @@ describe("turn verdicts and latency stages (ADR-036)", () => {
     "Necesito...",
     "Add, please.",
     "Remind me.",
+    "agrégame 40 dólares punto 73 dólares neozelandeses, 40.73 dólares neozelandeses.",
+    "Anotame 1.500 pesos.",
   ])("%s → asked for something without saying what: waits longer", (said) => {
     expect(endVerdict(said)).toBe("open_request");
     expect(VOICE_TURN.openRequestSilenceMs).toBeGreaterThan(VOICE_TURN.unfinishedSilenceMs);
@@ -1634,6 +1636,8 @@ describe("turn verdicts and latency stages (ADR-036)", () => {
     "Necesito un taxi.",
     "agenda.",
     "Suma.",
+    "Agregame 1500 pesos de nafta.",
+    "Anotá 40 dólares que gasté en el súper.",
   ])("%s → the request is there", (said) => {
     expect(endVerdict(said)).not.toBe("open_request");
   });

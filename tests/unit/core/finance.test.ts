@@ -461,6 +461,21 @@ describe("finance tools", () => {
       category: "Regalos",
       accountId: mp.id,
     });
+    // "Kiwi Bank" (said) is the account "KiwiBank": spaces never decide.
+    const kiwi = await native.createAccount({ name: "KiwiBank", type: "bank", currency: "NZD" });
+    await executeToolCall(ports, ctx, {
+      name: "finance.createTransaction",
+      args: { type: "expense", amount: "40.73", description: "Capcut", account: "Kiwi Bank" },
+    });
+    expect(native.rows.at(-1)).toMatchObject({ accountId: kiwi.id, paymentMethod: null });
+    // Voice mishears: still the closest-sounding account, never a payment method.
+    for (const said of ["Kiwi Bang", "la cuenta de kiwi bank", "kiwi"]) {
+      await executeToolCall(ports, ctx, {
+        name: "finance.createTransaction",
+        args: { type: "expense", amount: "1", description: "Test", account: said },
+      });
+      expect(native.rows.at(-1)).toMatchObject({ accountId: kiwi.id, paymentMethod: null });
+    }
     const notes = (out as { output: { notes?: string[] } }).output.notes ?? [];
     expect(notes.join(" ")).toMatch(/Regalos/);
     expect(notes.join(" ")).toMatch(/Mercado Pago/);

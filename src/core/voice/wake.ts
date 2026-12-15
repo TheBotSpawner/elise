@@ -5,6 +5,8 @@
  * after it ("Elise, Morning Brief" → "Morning Brief").
  */
 
+import { soundSimilarity } from "../lexicon";
+
 export const WAKE_PHRASES = ["elise", "hey_elise", "oye_elise", "liz"] as const;
 export type WakePhrase = (typeof WAKE_PHRASES)[number];
 
@@ -73,6 +75,10 @@ export function wakeVerdict(
 ): { kind: "call"; remainder: string } | { kind: "not_a_call" } | { kind: "unread" } {
   if (text === null) return { kind: "unread" };
   const m = overReply ? findWake(text, "elise") : matchWake(text, "elise");
+  if (!m.matched && !overReply) {
+    const loose = heardName(text);
+    if (loose !== null) return { kind: "call", remainder: loose };
+  }
   return m.matched ? { kind: "call", remainder: m.remainder } : { kind: "not_a_call" };
 }
 
@@ -108,4 +114,30 @@ export function matchWake(
         .trim()
     : "";
   return { matched: true, remainder: rest };
+}
+
+/**
+ * The detector already heard the name; the transcription only confirms it opens the utterance.
+ * Speech-to-text spells it many ways ("Elisa", "Ellis", "Alice", "Lise", "El ise"): the first word
+ * (or the first two together) sounding like it is enough. Mid-sentence still never counts.
+ * Returns what came after it, or null.
+ */
+function heardName(text: string): string | null {
+  const words = [...text.normalize("NFC").matchAll(/[\p{L}\p{N}]+/gu)];
+  let i = words.length > 1 && SOFT_LEAD.has(fold(words[0]![0])) ? 1 : 0;
+  const one = words[i]?.[0] ?? "";
+  const two = one + (words[i + 1]?.[0] ?? "");
+  // Doubled letters are spelling, not sound: "Ellis" is "Elis".
+  const like = (w: string) =>
+    w.length >= 4 && soundSimilarity(w.replace(/(.)\1+/gu, "$1"), "elise") >= 0.75;
+  if (!like(one)) {
+    if (one.length > 3 || !words[i + 1] || !like(two)) return null;
+    i += 1;
+  }
+  const last = words[i]!;
+  return text
+    .normalize("NFC")
+    .slice(last.index! + last[0].length)
+    .replace(/^[\s,.:;!¡?¿-]+/, "")
+    .trim();
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { mostSimilar } from "../lexicon";
+import { mostSimilar, soundSimilarity } from "../lexicon";
 import { pickOne, sourceOf } from "./native-common";
 import type { ToolDefinition, ToolRunEnv, ToolRunResult } from "../agents/tools";
 import {
@@ -93,14 +93,27 @@ function routeRef(ref: string) {
 const nativeOnly = () => ({ providerKey: "elise_native" as const });
 
 function findByName<T>(items: T[], ref: string, name: (t: T) => string): T[] {
-  const wanted = norm(ref);
-  const exact = items.filter((i) => norm(name(i)) === wanted);
+  // Names arrive by voice: "Kiwi Bank" is "KiwiBank", "cuenta de mercado pago" is "Mercado Pago".
+  // Spaces and symbols never decide.
+  const glue = (s: string) => norm(s).replace(/[^\p{L}\p{N}]+/gu, "");
+  const wanted = glue(ref);
+  const exact = items.filter((i) => glue(name(i)) === wanted);
   if (exact.length) return exact;
   const partial = items.filter((i) => {
-    const n = norm(name(i));
-    return n.includes(wanted) || (n.length >= 3 && wanted.includes(n));
+    const n = glue(name(i));
+    return (wanted.length >= 3 && n.includes(wanted)) || (n.length >= 3 && wanted.includes(n));
   });
-  return partial.length ? partial : mostSimilar(items, ref, name);
+  if (partial.length) return partial;
+  const similar = mostSimilar(items, ref, name);
+  if (similar.length) return similar;
+  // Misheard ("Kiwi Bang", "Mercado Pagó", "wala" for "Ualá"): the one that sounds closest, when
+  // it clearly does; several close → all of them, and the caller asks.
+  const heard = items
+    .map((item) => ({ item, score: soundSimilarity(ref, name(item)) }))
+    .filter((h) => h.score >= 0.75)
+    .sort((x, y) => y.score - x.score);
+  if (heard.length > 1 && heard[0]!.score - heard[1]!.score >= 0.1) return [heard[0]!.item];
+  return heard.map((h) => h.item);
 }
 
 function money(amount: string, currency: string, locale: string) {

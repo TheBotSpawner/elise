@@ -2142,6 +2142,17 @@ export function FinanceView({
     "imports",
   ]);
 
+  // ?tx=<id> (a movement clicked in a result): open it, then drop the param.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("tx");
+    if (!id) return;
+    const tx = overview.transactions.find((x) => x.id === id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- syncing from the URL, once: the param is dropped right after
+    if (tx) (tx.readOnly ? setViewing : setEditing)(tx);
+    set({ tx: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per loaded list
+  }, [overview.transactions]);
+
   // Search follows typing with a short pause.
   useEffect(() => {
     if ((overview.filters.q ?? "") === q) return;

@@ -185,8 +185,12 @@ export function FinanceBreakdownCard({
 export function TransactionLine({ t: tx }: { t: FinanceTransaction }) {
   const money = useMoney();
   const day = useDay();
+  // Opens the movement in Finanzas (its month, so it is in the list).
   return (
-    <span className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-baseline gap-3 text-[14px]">
+    <Link
+      href={`/my-elise/finance?date=${tx.date}&tx=${tx.id}`}
+      className="-mx-2 grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-baseline gap-3 rounded-lg px-2 py-1 text-[14px] transition-colors hover:bg-active"
+    >
       <span className="font-mono text-[12px] text-faint">{day(tx.date)}</span>
       <span className="min-w-0">
         <span className="block truncate">
@@ -208,7 +212,7 @@ export function TransactionLine({ t: tx }: { t: FinanceTransaction }) {
         {tx.type === "income" ? "+" : "−"}
         {money(tx.amount, tx.currency)}
       </span>
-    </span>
+    </Link>
   );
 }
 

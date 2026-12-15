@@ -210,6 +210,19 @@ describe("wake verdict (ADR-130): only what was transcribed starts a conversatio
     });
   });
 
+  it("the name as speech-to-text misspells it still opens the call", () => {
+    for (const said of [
+      "Elisa, anotá 40 dólares",
+      "Ellis, anotá 40 dólares",
+      "Ok Alice, anotá 40 dólares",
+      "El ise, anotá 40 dólares",
+    ])
+      expect(wakeVerdict(said, false)).toEqual({ kind: "call", remainder: "anotá 40 dólares" });
+    expect(wakeVerdict("le dije a Elisa que venga", false).kind).toBe("not_a_call");
+    expect(wakeVerdict("feliz cumpleaños", false).kind).toBe("not_a_call");
+    expect(wakeVerdict("dice que sí", false).kind).toBe("not_a_call");
+  });
+
   it("a meeting's words, or nothing readable, never are", () => {
     expect(wakeVerdict("el informe de la semana", false).kind).toBe("not_a_call");
     expect(wakeVerdict("le dije a Elise que venga", false).kind).toBe("not_a_call");
