@@ -2623,6 +2623,14 @@ export const es: Dictionary = {
         needsUpdate: "Esto necesita una actualización de ELISE que todavía no se instaló.",
       },
       accounts: { title: "Cuentas", manage: "Administrar" },
+      debts: {
+        title: "Deudas",
+        youOwe: "Le debés",
+        owesYou: "Te debe",
+        pay: "Registrar pago",
+        collect: "Registrar cobro",
+        settled: (n: number) => (n === 1 ? "1 saldada" : `${n} saldadas`),
+      },
     },
     ws: {
       tabs: {
@@ -2810,6 +2818,8 @@ export const es: Dictionary = {
       debit_card: "Tarjeta de débito",
       digital_wallet: "Billetera virtual",
       business: "Empresa",
+      investment: "Cuenta de inversión",
+      debt: "Deuda (una persona)",
       other: "Otra",
     },
     anyCurrency: "Cualquier moneda",

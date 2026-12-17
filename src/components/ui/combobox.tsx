@@ -52,38 +52,28 @@ export function Combobox({
   const list = useRef<HTMLUListElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const selected = options.find((o) => o.value === value);
-  // The list is placed against the viewport, so a dialog's scroll box never clips it; it opens
+  // The list lives in the top layer (popover): above any dialog, never clipped by a scroll box,
+  // and "fixed" is always the screen (a moving dialog no longer drags it to a corner). It opens
   // upward when there is more room above.
   const [place, setPlace] = useState<React.CSSProperties>({});
   useEffect(() => {
     if (!open) return;
+    const el = list.current;
+    if (el?.showPopover && !el.matches(":popover-open")) el.showPopover();
     const update = () => {
       const r = root.current?.getBoundingClientRect();
       if (!r) return;
       const below = window.innerHeight - r.bottom - 12;
       const above = r.top - 12;
       const up = below < 200 && above > below;
-      // Inside a dialog that moves (its entry animation, drag-to-close), "fixed" is relative to
-      // that dialog, not the screen: measure where 0,0 lands and place from there.
-      let dx = 0;
-      let dy = 0;
-      const el = list.current;
-      if (el) {
-        // Put the style back: when the place comes out the same, React does not rewrite it,
-        // and the probe's 0,0 would stay (the list stuck in the corner on the second open).
-        const before = el.style.cssText;
-        Object.assign(el.style, { position: "fixed", left: "0px", top: "0px", transform: "none" });
-        const o = el.getBoundingClientRect();
-        el.style.cssText = before;
-        dx = o.left;
-        dy = o.top;
-      }
       setPlace({
         position: "fixed",
-        left: r.left - dx,
+        inset: "auto",
+        margin: 0,
+        left: r.left,
         width: r.width,
         maxHeight: Math.min(288, up ? above : below),
-        top: (up ? r.top - 6 : r.bottom + 6) - dy,
+        top: up ? r.top - 6 : r.bottom + 6,
         transform: up ? "translateY(-100%)" : "none",
       });
     };
@@ -188,6 +178,7 @@ export function Combobox({
           ref={list}
           id={listId}
           role="listbox"
+          popover="manual"
           style={place}
           className="z-50 overflow-y-auto rounded-xl border border-border-strong bg-[var(--overlay-bg)] p-1 shadow-[var(--menu-shadow)]"
         >

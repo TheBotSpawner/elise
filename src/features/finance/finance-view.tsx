@@ -528,7 +528,8 @@ function PeriodBar({ overview }: { overview: FinanceOverview }) {
 function AccountStrip({ overview, onOpen }: { overview: FinanceOverview; onOpen: () => void }) {
   const { t } = useI18n();
   const money = useMoney();
-  const balances = overview.balances;
+  // ADR-147: people (debts) have their own section; they are not money the user has.
+  const balances = overview.balances?.filter((b) => b.account.type !== "debt");
   if (!balances || balances.length === 0) return null;
   return (
     <section aria-label={t.finance.v21.accounts.title} className="flex flex-col gap-2">
@@ -568,6 +569,75 @@ function AccountStrip({ overview, onOpen }: { overview: FinanceOverview; onOpen:
             </button>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * ADR-147: what is owed, per person. A debt is an account of type "debt": negative = the user owes
+ * them, positive = they owe the user. Paying or collecting opens a transfer already filled in.
+ */
+function DebtStrip({
+  overview,
+  onSettle,
+}: {
+  overview: FinanceOverview;
+  onSettle: (template: Pick<FinanceTransaction, "id"> & Partial<FinanceTransaction>) => void;
+}) {
+  const { t } = useI18n();
+  const d = t.finance.v21.debts;
+  const money = useMoney();
+  const debts = (overview.balances ?? []).filter((b) => b.account.type === "debt");
+  if (!debts.length) return null;
+  const open = debts.filter((b) => b.rows.some((r) => Number(r.balance) !== 0));
+  const mine = overview.accounts.find((a) => a.isDefault)?.name;
+  return (
+    <section aria-label={d.title} className="flex flex-col gap-2">
+      <h2 className="type-label text-faint">
+        {d.title}
+        {debts.length > open.length && (
+          <span className="ml-2 normal-case">· {d.settled(debts.length - open.length)}</span>
+        )}
+      </h2>
+      <ul className="no-scrollbar flex gap-2.5 overflow-x-auto">
+        {open.flatMap((b) =>
+          b.rows
+            .filter((r) => Number(r.balance) !== 0)
+            .map((r) => {
+              const owe = r.balance.startsWith("-");
+              const amount = owe ? r.balance.slice(1) : r.balance;
+              return (
+                <li key={`${b.account.id}:${r.currency}`} className="shrink-0">
+                  <div className={cn(CARD, "flex min-w-48 flex-col items-start gap-1 px-4 py-3")}>
+                    <span className="max-w-56 truncate text-[13px] text-muted">
+                      {owe ? d.youOwe : d.owesYou} · {b.account.name}
+                    </span>
+                    <span className={cn("font-mono text-[17px]", owe && "text-danger-text")}>
+                      {money(amount, r.currency)}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-[12.5px] text-accent-text hover:underline"
+                      onClick={() =>
+                        onSettle({
+                          id: `debt:${b.account.id}`,
+                          type: "transfer",
+                          amount,
+                          currency: r.currency,
+                          // Paying moves money to them; collecting brings it back.
+                          account: owe ? (mine ?? null) : b.account.name,
+                          toAccount: owe ? b.account.name : (mine ?? null),
+                        })
+                      }
+                    >
+                      {owe ? d.pay : d.collect}
+                    </button>
+                  </div>
+                </li>
+              );
+            }),
+        )}
       </ul>
     </section>
   );
@@ -2094,7 +2164,9 @@ export function FinanceView({
   const desktop = useIsDesktop();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<FinanceTransaction | null>(null);
-  const [duplicating, setDuplicating] = useState<FinanceTransaction | null>(null);
+  const [duplicating, setDuplicating] = useState<
+    (Pick<FinanceTransaction, "id"> & Partial<FinanceTransaction>) | null
+  >(null);
   const [viewing, setViewing] = useState<FinanceTransaction | null>(null);
   const [managing, setManaging] = useState<"categories" | "accounts" | null>(null);
   // Selection (bulk delete, combine): null = not selecting. One model for every entry point.
@@ -2266,6 +2338,13 @@ export function FinanceView({
         reportsHref={`/my-elise/finance/reports?${reportQuery.toString()}`}
       />
       <AccountStrip overview={overview} onOpen={() => setManaging("accounts")} />
+      <DebtStrip
+        overview={overview}
+        onSettle={(template) => {
+          setDuplicating(template);
+          setAdding(true);
+        }}
+      />
       <PeriodBar key={`${overview.period.from}|${overview.period.to}`} overview={overview} />
       <KpiStrip overview={overview} />
       {(s.current.excluded.pending > 0 ||

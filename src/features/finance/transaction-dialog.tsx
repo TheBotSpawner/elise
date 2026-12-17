@@ -72,6 +72,8 @@ const ACCOUNT_TYPES = [
   "debit_card",
   "digital_wallet",
   "business",
+  "investment",
+  "debt",
 ] as const;
 
 /**
@@ -271,8 +273,8 @@ export function TransactionDialog({
   onClose: () => void;
   /** Present when editing. */
   transaction?: FinanceTransaction | null;
-  /** Prefills a new transaction from an existing one ("Duplicar"). */
-  duplicateOf?: FinanceTransaction | null;
+  /** Prefills a new transaction from an existing one ("Duplicar") or a partial template (a debt's payment). */
+  duplicateOf?: (Pick<FinanceTransaction, "id"> & Partial<FinanceTransaction>) | null;
   accounts: FinanceAccount[];
   categories: FinanceCategory[];
   books?: FinanceBook[];
@@ -289,7 +291,7 @@ export function TransactionDialog({
   const source = transaction ?? duplicateOf ?? null;
   const initial = () => ({
     type: (source?.type ?? "expense") as TransactionType,
-    amount: source ? typedAmount(source.amount, locale) : "",
+    amount: source?.amount ? typedAmount(source.amount, locale) : "",
     currency: source?.currency ?? defaultCurrency ?? "ARS",
     description: source?.description ?? "",
     date: transaction?.date ?? today,

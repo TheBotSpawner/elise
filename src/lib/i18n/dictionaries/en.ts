@@ -2589,6 +2589,14 @@ export const en = {
         needsUpdate: "This needs an ELISE update that isn't installed yet.",
       },
       accounts: { title: "Accounts", manage: "Manage" },
+      debts: {
+        title: "Debts",
+        youOwe: "You owe",
+        owesYou: "Owes you",
+        pay: "Record payment",
+        collect: "Record collection",
+        settled: (n: number) => `${n} settled`,
+      },
     },
     ws: {
       tabs: {
@@ -2775,6 +2783,8 @@ export const en = {
       debit_card: "Debit card",
       digital_wallet: "Digital wallet",
       business: "Business",
+      investment: "Investment account",
+      debt: "Debt (a person)",
       other: "Other",
     },
     anyCurrency: "Any currency",

@@ -77,6 +77,11 @@ describe("which earlier images a turn refers to", () => {
     expect(r.kind === "resend" && [...r.byMessage]).toEqual([[0, ["wb"]]]);
   });
 
+  it("'¿y las otras dos?' right after the image gets it back", () => {
+    for (const said of ["Y las otras dos?", "Faltan dos", "¿Y el resto?"])
+      expect(resolveImageContext(afterImage, said, false)).toMatchObject({ kind: "resend" });
+  });
+
   it("'los de la imagen' after an unrelated turn still finds it within the window", () => {
     const h = [...afterImage, user("¿Qué hora es?"), elise("Son las 10.")];
     expect(

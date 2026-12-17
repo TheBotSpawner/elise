@@ -1044,7 +1044,15 @@ export type FinanceAccountRow = {
   workspace_id: string;
   name: string;
   account_type:
-    "cash" | "bank" | "credit_card" | "debit_card" | "digital_wallet" | "business" | "other";
+    | "cash"
+    | "bank"
+    | "credit_card"
+    | "debit_card"
+    | "digital_wallet"
+    | "business"
+    | "investment"
+    | "debt"
+    | "other";
   currency: string | null;
   status: "active" | "archived";
   metadata: Json;

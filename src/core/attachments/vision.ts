@@ -85,9 +85,12 @@ export function imageSize(
 /** Words that point at something shown earlier ("esa imagen", "lo que te mandé", "the screenshot"). */
 const REFERENCE =
   /\b(imagen|imágenes|imagenes|foto|fotos|captura|capturas|screenshot|screenshots|pizarr\w*|lo que te (mand|pas|envi)\w*|lo de arriba|los de arriba|las de arriba|eso que aparece|lo que aparece|que se ven?|que aparecen?|adjunt\w*|image|images|photo|photos|picture|pic|that screenshot|what i sent|above)\b/i;
-/** Short anaphoric follow-ups that continue the previous request ("agregalos", "esos", "them"). */
+/**
+ * Short follow-ups that continue the previous request ("agregalos", "esos", "y las otras dos?",
+ * "faltan", "the rest").
+ */
 const ANAPHORA =
-  /\b(\w+[aeiáéí](los|las|lo|la)|esos|esas|estos|estas|eso|esto|ellos|ellas|them|those|these|it)\b/i;
+  /\b(\w+[aeiáéí](los|las|lo|la)|esos|esas|estos|estas|eso|esto|ellos|ellas|otr[oa]s?|rest[oa]|dem[aá]s|falt\w*|them|those|these|it|others?|rest|missing)\b/i;
 
 export interface HistoryWithFiles {
   role: "user" | "assistant";

@@ -40,8 +40,19 @@ export type TransactionType = "income" | "expense" | "transfer";
 /** The two types that make totals. */
 export type FlowType = "income" | "expense";
 export type TransactionStatus = "completed" | "pending" | "cancelled";
-export type AccountType =
-  "cash" | "bank" | "credit_card" | "debit_card" | "digital_wallet" | "business" | "other";
+export const ACCOUNT_TYPES = [
+  "cash",
+  "bank",
+  "credit_card",
+  "debit_card",
+  "digital_wallet",
+  "business",
+  "investment",
+  /** ADR-147: a person you owe (negative balance) or who owes you (positive). */
+  "debt",
+  "other",
+] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
 export type CategoryType = "income" | "expense" | "both";
 
 export const NATIVE_SOURCE_NAME = "ELISE Finance";
@@ -1515,8 +1526,9 @@ export const createAccountInput = z
   .object({
     name: text(80).overwrite(normalizeEntityTitle),
     type: z
-      .enum(["cash", "bank", "credit_card", "debit_card", "digital_wallet", "business", "other"])
-      .default("other"),
+      .enum(ACCOUNT_TYPES)
+      .default("other")
+      .describe('"debt" = a person the user owes or who owes the user (ADR-147).'),
     currency: currencyField.optional(),
     ...openingFields,
   })
@@ -1526,9 +1538,7 @@ export const updateAccountInput = z
   .object({
     account: text(80).describe("The account's current name."),
     name: text(80).overwrite(normalizeEntityTitle).optional(),
-    type: z
-      .enum(["cash", "bank", "credit_card", "debit_card", "digital_wallet", "business", "other"])
-      .optional(),
+    type: z.enum(ACCOUNT_TYPES).optional(),
     currency: currencyField.nullable().optional(),
     book: z
       .string()
