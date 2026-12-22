@@ -511,8 +511,28 @@ function isEmptyResult(d: ToolDisplay): boolean {
   return lists.every((l) => Array.isArray(l) && l.length === 0);
 }
 
-function resultSurface(display: ToolDisplay, opts: PresentOptions, capability: string) {
-  if (isEmptyResult(display) || JSON.stringify(display).length > MAX_RESULT_BYTES) return null;
+/**
+ * A big list result still reaches the Workspace: its longest list is cut until it fits (cards
+ * show the first rows and the real `total`, so nothing visible is lost). Null when even that
+ * doesn't fit.
+ */
+// ponytail: cuts the longest top-level array; a result whose bulk is elsewhere stays inline only.
+export function fitResult(d: ToolDisplay, max = MAX_RESULT_BYTES): ToolDisplay | null {
+  let out = d;
+  while (JSON.stringify(out).length > max) {
+    const [key, list] =
+      Object.entries(out)
+        .filter((e): e is [string, unknown[]] => Array.isArray(e[1]))
+        .sort((x, y) => y[1].length - x[1].length)[0] ?? [];
+    if (!key || list!.length <= 1) return null;
+    out = { ...out, [key]: list!.slice(0, Math.floor(list!.length * 0.7)) } as ToolDisplay;
+  }
+  return out;
+}
+
+function resultSurface(full: ToolDisplay, opts: PresentOptions, capability: string) {
+  const display = isEmptyResult(full) ? null : fitResult(full);
+  if (!display) return null;
   return draft("result", opts.key, { display }, opts, {
     title: opts.title ?? "",
     source: { capability, label: null },

@@ -1,6 +1,6 @@
 "use client";
 
-import { MoreHorizontal } from "lucide-react";
+import { Hash, MoreHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Dialog } from "@/components/ui/dialog";
@@ -8,6 +8,18 @@ import { Input } from "@/components/ui/input";
 import type { TaskList } from "@/core/capabilities/tasks";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
+
+/** The colors a list's # can take (per device, see task-workspace). */
+export const LIST_COLORS = [
+  "#f87171",
+  "#fb923c",
+  "#facc15",
+  "#4ade80",
+  "#2dd4bf",
+  "#60a5fa",
+  "#a78bfa",
+  "#f472b6",
+];
 
 export interface MenuItem {
   label: string;
@@ -82,11 +94,16 @@ export function ContextMenu({
  */
 export function ListItemWithMenu({
   list,
+  color,
+  onColor,
   children,
   onRename,
   onDelete,
 }: {
   list: TaskList;
+  color?: string;
+  /** A color for the list's # (null = none). */
+  onColor: (color: string | null) => void;
   children: ReactNode;
   onRename: (name: string) => void;
   onDelete: () => void;
@@ -96,6 +113,7 @@ export function ListItemWithMenu({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [coloring, setColoring] = useState(false);
   const [name, setName] = useState(list.name);
   const native = list.provenance.providerKey === "elise_native";
   const deletable = !(native && list.isDefault);
@@ -108,6 +126,7 @@ export function ListItemWithMenu({
         setRenaming(true);
       },
     },
+    { label: x.color, onSelect: () => setColoring(true) },
     ...(deletable
       ? [
           {
@@ -179,6 +198,29 @@ export function ListItemWithMenu({
             </button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog open={coloring} onClose={() => setColoring(false)} title={x.color}>
+        <div className="flex flex-wrap gap-2">
+          {[null, ...LIST_COLORS].map((c) => (
+            <button
+              key={c ?? "none"}
+              type="button"
+              aria-label={c ?? x.noColor}
+              aria-pressed={(color ?? null) === c}
+              onClick={() => {
+                onColor(c);
+                setColoring(false);
+              }}
+              className={cn(
+                "grid size-10 place-items-center rounded-full border-2",
+                (color ?? null) === c ? "border-fg" : "border-transparent",
+              )}
+            >
+              <Hash className="size-5" style={c ? { color: c } : undefined} aria-hidden />
+            </button>
+          ))}
+        </div>
       </Dialog>
 
       <Dialog

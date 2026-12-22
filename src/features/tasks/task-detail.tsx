@@ -112,7 +112,7 @@ export function TaskDetail({
       />
       <aside
         aria-label={task.title}
-        className="relative flex h-full w-full flex-col overflow-y-auto border-border bg-bg sm:max-w-[440px] sm:border-l xl:sticky xl:top-6 xl:h-auto xl:max-h-[calc(100vh-7rem)] xl:max-w-none xl:rounded-xl xl:border xl:bg-surface"
+        className="relative flex h-full w-full flex-col overflow-y-auto border-border bg-bg sm:max-w-[440px] sm:border-l xl:sticky xl:top-26 xl:h-auto xl:max-h-[calc(100vh-8.5rem)] xl:max-w-none xl:rounded-xl xl:border xl:bg-surface"
       >
         <header className="flex items-center gap-1 border-b border-border px-4 py-2.5">
           <span className="min-w-0 flex-1 truncate font-mono text-[10px] tracking-[0.12em] text-faint uppercase">

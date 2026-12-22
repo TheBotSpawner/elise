@@ -147,21 +147,33 @@ export function groupTasks(tasks: Task[], sel: Selection, today: string): Group[
 
 /**
  * Subtasks sit under their parent when both are shown; a subtask whose parent isn't in view
- * stands on its own (never hidden).
+ * stands on its own (never hidden). `pool` holds the subtasks to draw from (another group's
+ * date doesn't split a parent from its children); a `folded` parent hides its subtasks.
  */
-export function nest(tasks: Task[]): { task: Task; depth: number }[] {
-  const ids = new Set(tasks.map((t) => t.id));
+export function nest(
+  tasks: Task[],
+  pool: Task[] = tasks,
+  folded: ReadonlySet<string> = new Set(),
+): { task: Task; depth: number }[] {
+  const ids = new Set([...tasks, ...pool].map((t) => t.id));
   const children = new Map<string, Task[]>();
-  for (const t of tasks)
+  for (const t of pool)
     if (t.parentId && ids.has(t.parentId))
       children.set(t.parentId, [...(children.get(t.parentId) ?? []), t]);
   const out: { task: Task; depth: number }[] = [];
   const walk = (t: Task, depth: number) => {
     out.push({ task: t, depth });
-    for (const c of children.get(t.id) ?? []) walk(c, Math.min(depth + 1, 3));
+    if (!folded.has(t.id))
+      for (const c of children.get(t.id) ?? []) walk(c, Math.min(depth + 1, 3));
   };
   for (const t of tasks) if (!t.parentId || !ids.has(t.parentId)) walk(t, 0);
   return out;
+}
+
+/** "1/3": a parent's subtasks done out of all it has loaded (completed ones count once loaded). */
+export function subtaskProgress(tasks: Task[], id: string): { done: number; total: number } {
+  const kids = tasks.filter((t) => t.parentId === id);
+  return { done: kids.filter((t) => t.status === "completed").length, total: kids.length };
 }
 
 export function viewCounts(tasks: Task[], today: string, inbox: Set<string>) {

@@ -167,3 +167,25 @@ migration 037, on a throwaway account.
 - No Google task is ever copied into ELISE, and Google never stores a fake priority, label or
   time.
 - Adding a provider means adding its capability row and an adapter. The UI follows the matrix.
+
+## Layout v2 (2026-12-22)
+
+The owner compared the workspace with Todoist and asked for more room and bigger controls.
+
+- **Sidebar:**
+  - runs the full height on the left edge, with its own background and a collapse button;
+  - the collapsed state is remembered per device;
+  - items are 14.5 px with 18 px icons.
+- **List:** centered, up to 880 px. Rows have no card frame, a 20 px checkbox and a 15 px title. Group headings are plain text with a rule under them.
+- **List colors:** "Color" in a list's menu tints its #. This is remembered per device, because a
+  Google list has no color of its own.
+- **Search:**
+  - Ctrl K or / opens a palette over tasks, views and lists, in the style of Todoist;
+  - ↑↓ and Enter work in it;
+  - it replaces the sidebar's filter-in-place search.
+- **Subtasks:**
+  - a parent in view brings its open subtasks, even undated ones in Today;
+  - a chevron folds them;
+  - the row shows `done/total` like Todoist's `0/2`.
+- **Filters:** the selects size to their content (`field-sizing: content`), so "Cualquier
+  prioridad" is no longer cut off.

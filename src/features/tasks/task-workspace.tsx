@@ -9,6 +9,9 @@ import {
   Hash,
   Inbox,
   ListChecks,
+  ListTree,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Repeat,
   Search,
@@ -53,6 +56,7 @@ import { cn } from "@/lib/utils";
 import { taskAction } from "./actions";
 import { ContextMenu, ListItemWithMenu } from "./list-menu";
 import { RepeatField } from "./repeat-field";
+import { SearchPalette, type PaletteEntry } from "./search-palette";
 import { TaskDetail } from "./task-detail";
 import {
   applyFilters,
@@ -63,6 +67,7 @@ import {
   selectionQuery,
   SORTS,
   sortTasks,
+  subtaskProgress,
   viewCounts,
   type Selection,
   type SortKey,
@@ -122,13 +127,20 @@ function usePref(key: string, fallback: string) {
 
 const COLLAPSED = "elise.tasks.collapsed";
 const SORT = "elise.tasks.sort";
+const SIDEBAR = "elise.tasks.sidebar";
+// ponytail: list colors are remembered per device (Google lists have no color of their own);
+// move them to the profile if they should follow the person across devices.
+const COLORS = "elise.tasks.colors";
 
 export function TaskWorkspace({
   overview,
   selection: fromUrl,
   workspaceId,
   timezone,
+  heading,
 }: {
+  /** The page title, above the list (the sidebar runs the full height beside it). */
+  heading?: ReactNode;
   overview: TasksOverview;
   selection: Selection;
   workspaceId: string;
@@ -165,16 +177,19 @@ export function TaskWorkspace({
   // A task completed here stays in its row a moment, checked, so the pop is seen before it
   // leaves the view. The write itself is never delayed.
   const [settling, setSettling] = useState<ReadonlySet<string>>(new Set());
-  const [search, setSearch] = useState("");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [filters, setFilters] = useState<TaskFilters>({});
   const sort = usePref(SORT, "manual") as SortKey;
   const collapsed = new Set(JSON.parse(usePref(COLLAPSED, "[]")) as string[]);
+  const sidebarOpen = usePref(SIDEBAR, "open") === "open";
+  const colors = JSON.parse(usePref(COLORS, "{}")) as Record<string, string>;
+  // Parents whose subtasks are folded away (this visit only).
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const quickRef = useRef<HTMLInputElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
 
   const today = overview.today;
   const inbox = useMemo(() => inboxListIds(overview.lists), [overview.lists]);
@@ -187,22 +202,32 @@ export function TaskWorkspace({
     return m;
   }, [tasks]);
 
-  // Searching spans every task (all views); otherwise the selected view.
-  const searching = search.trim().length > 0;
-  const scoped = searching
-    ? tasks
-    : tasks.filter((x) => inSelection(x, selection, today, inbox) || settling.has(x.id));
-  const visible = sortTasks(applyFilters(scoped, filters, today, search), sort);
-  const groups = searching
-    ? [{ key: "all", tasks: visible }]
-    : groupTasks(visible, selection, today);
-  const rows = groups.flatMap((g) => nest(g.tasks).map((r) => ({ ...r, group: g.key })));
+  const inView = tasks.filter((x) => inSelection(x, selection, today, inbox) || settling.has(x.id));
+  // Like Todoist, a parent in view brings its open subtasks (an undated subtask isn't "today").
+  const inViewIds = new Set(inView.map((x) => x.id));
+  const scoped = [
+    ...inView,
+    ...tasks.filter(
+      (x) =>
+        x.parentId && inViewIds.has(x.parentId) && !inViewIds.has(x.id) && x.status !== "completed",
+    ),
+  ];
+  const visible = sortTasks(applyFilters(scoped, filters, today, ""), sort);
+  const visibleIds = new Set(visible.map((x) => x.id));
+  const subtasksShown = visible.filter((x) => x.parentId && visibleIds.has(x.parentId));
+  const groups = groupTasks(
+    visible.filter((x) => !subtasksShown.includes(x)),
+    selection,
+    today,
+  );
+  const rows = groups.flatMap((g) =>
+    nest(g.tasks, subtasksShown, folded).map((r) => ({ ...r, group: g.key })),
+  );
   const order = rows.map((r) => r.task.id);
   const selected = tasks.find((x) => x.id === selectedId) ?? null;
 
   const go = (sel: Selection) => {
     setNavOpen(false);
-    setSearch("");
     setSelection(sel);
     const href = `${pathname}${selectionQuery(sel)}`;
     // Completed history loads only when asked for (ADR-009): that view needs the server.
@@ -267,6 +292,11 @@ export function TaskWorkspace({
       const el = e.target as HTMLElement | null;
       const typing =
         el?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el?.tagName ?? "");
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen(true);
+        return;
+      }
       if (e.key === "Escape") {
         if (typing) (el as HTMLElement).blur();
         else if (detailOpen) setDetailOpen(false);
@@ -279,7 +309,7 @@ export function TaskWorkspace({
         quickRef.current?.focus();
       } else if (e.key === "/") {
         e.preventDefault();
-        searchRef.current?.focus();
+        setPaletteOpen(true);
       } else if (e.key === "ArrowDown" || e.key === "j") {
         e.preventDefault();
         setSelectedId(order[Math.min(order.length - 1, at + 1)] ?? null);
@@ -316,53 +346,82 @@ export function TaskWorkspace({
         : `#${selection.name}`;
   const currentList =
     selection.kind === "list" ? overview.lists.find((l) => l.id === selection.listId) : undefined;
-  const emptyText = searching
-    ? w.empty.search
-    : selection.kind === "view"
-      ? w.empty[selection.view]
-      : w.empty[selection.kind];
+  const emptyText = selection.kind === "view" ? w.empty[selection.view] : w.empty[selection.kind];
+  const toggleSidebar = () => writePref(SIDEBAR, sidebarOpen ? "closed" : "open");
+  const places: PaletteEntry[] = [
+    ...(["inbox", "today", "upcoming", "overdue", "completed", "all"] as const).map((v) => {
+      const Icon = VIEW_ICONS[v];
+      return {
+        key: `view:${v}`,
+        label: w.views[v],
+        icon: <Icon className="size-[18px]" aria-hidden />,
+        run: () => go({ kind: "view", view: v }),
+      };
+    }),
+    ...bySource.flatMap((s) =>
+      s.lists.map((l) => ({
+        key: `list:${l.id}`,
+        label: l.name,
+        hint: s.label,
+        icon: <Hash className="size-[18px]" style={{ color: colors[l.id] }} aria-hidden />,
+        run: () => go({ kind: "list", listId: l.id }),
+      })),
+    ),
+  ];
 
   const sidebar = (
-    <nav aria-label={w.menu} className="flex flex-col gap-4 text-[13.5px]">
-      <div className="flex flex-col gap-2">
-        <label className="relative block">
-          <span className="sr-only">{w.search}</span>
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint"
-            aria-hidden
-          />
-          <Input
-            ref={searchRef}
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={w.search}
-            className="h-9 pl-8 text-[13.5px]"
-          />
-        </label>
+    <nav aria-label={w.menu} className="flex flex-col gap-5 text-[14.5px]">
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setNavOpen(false);
+              quickRef.current?.focus();
+            }}
+            className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 font-medium text-accent-text transition-colors hover:bg-accent-soft"
+          >
+            <span className="grid size-6 place-items-center rounded-full bg-accent text-accent-fg">
+              <Plus className="size-4" strokeWidth={2.5} aria-hidden />
+            </span>
+            {w.newTask}
+          </button>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={w.hideSidebar}
+            title={w.hideSidebar}
+            className="hidden size-9 place-items-center rounded-lg text-muted hover:bg-active hover:text-fg md:grid"
+          >
+            <PanelLeftClose className="size-[18px]" aria-hidden />
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => {
             setNavOpen(false);
-            quickRef.current?.focus();
+            setPaletteOpen(true);
           }}
-          className="flex h-9 items-center gap-2 rounded-xl border border-accent-line px-3 text-accent-text transition-colors hover:bg-accent-soft"
+          className="flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-fg2 transition-colors hover:bg-active hover:text-fg"
         >
-          <Plus className="size-4" aria-hidden />
-          {w.newTask}
+          <Search className="size-[18px] shrink-0 text-faint" aria-hidden />
+          <span className="flex-1">{w.search}</span>
+          <kbd className="hidden rounded border border-border px-1 font-mono text-[10.5px] text-faint lg:inline">
+            Ctrl K
+          </kbd>
         </button>
       </div>
       <ul className="flex flex-col">
         {(["inbox", "today", "upcoming", "overdue", "completed", "all"] as const).map((v) => {
           const Icon = VIEW_ICONS[v];
-          const active = selection.kind === "view" && selection.view === v && !searching;
+          const active = selection.kind === "view" && selection.view === v;
           const n = v === "completed" ? null : counts[v];
           return (
             <li key={v}>
               <NavItem
                 active={active}
                 onClick={() => go({ kind: "view", view: v })}
-                icon={<Icon className="size-4" aria-hidden />}
+                icon={<Icon className="size-[18px]" aria-hidden />}
                 count={n}
                 alert={v === "overdue" && (n ?? 0) > 0}
               >
@@ -373,9 +432,7 @@ export function TaskWorkspace({
         })}
       </ul>
       <div className="flex flex-col gap-1">
-        <p className="px-2 font-mono text-[10px] tracking-[0.14em] text-faint uppercase">
-          {w.lists}
-        </p>
+        <p className="px-2 pb-1 text-[13px] font-semibold text-muted">{w.lists}</p>
         {bySource.map((s) => {
           const closed = collapsed.has(s.connectionId);
           return (
@@ -393,7 +450,7 @@ export function TaskWorkspace({
                     ),
                   )
                 }
-                className="flex w-full items-center gap-1 rounded-lg px-2 py-1 text-[12px] text-muted hover:text-fg"
+                className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] text-muted hover:text-fg"
               >
                 {closed ? (
                   <ChevronRight className="size-3.5" aria-hidden />
@@ -410,6 +467,10 @@ export function TaskWorkspace({
                     <li key={l.id}>
                       <ListItemWithMenu
                         list={l}
+                        color={colors[l.id]}
+                        onColor={(c) =>
+                          writePref(COLORS, JSON.stringify({ ...colors, [l.id]: c ?? undefined }))
+                        }
                         onRename={(name) =>
                           void mutate("manageList", { action: "rename", list: l.id, name })
                         }
@@ -420,11 +481,15 @@ export function TaskWorkspace({
                         }}
                       >
                         <NavItem
-                          active={
-                            selection.kind === "list" && selection.listId === l.id && !searching
-                          }
+                          active={selection.kind === "list" && selection.listId === l.id}
                           onClick={() => go({ kind: "list", listId: l.id })}
-                          icon={<Hash className="size-3.5" aria-hidden />}
+                          icon={
+                            <Hash
+                              className="size-[18px]"
+                              style={colors[l.id] ? { color: colors[l.id] } : undefined}
+                              aria-hidden
+                            />
+                          }
                           count={listCounts.get(l.id) ?? 0}
                           inset
                         >
@@ -451,16 +516,14 @@ export function TaskWorkspace({
       </div>
       {overview.labels.length > 0 && (
         <div className="flex flex-col gap-1">
-          <p className="px-2 font-mono text-[10px] tracking-[0.14em] text-faint uppercase">
-            {w.labels}
-          </p>
+          <p className="px-2 pb-1 text-[13px] font-semibold text-muted">{w.labels}</p>
           <ul className="flex flex-col">
             {overview.labels.map((l) => (
               <li key={l.name}>
                 <NavItem
-                  active={selection.kind === "label" && selection.name === l.name && !searching}
+                  active={selection.kind === "label" && selection.name === l.name}
                   onClick={() => go({ kind: "label", name: l.name })}
-                  icon={<Tag className="size-3.5" aria-hidden />}
+                  icon={<Tag className="size-4" aria-hidden />}
                   count={l.count}
                 >
                   {l.name}
@@ -475,16 +538,27 @@ export function TaskWorkspace({
   );
 
   return (
-    <div
-      className={cn(
-        "grid gap-6 md:grid-cols-[220px_minmax(0,1fr)] lg:grid-cols-[240px_minmax(0,1fr)]",
-        detailOpen && selected && "xl:grid-cols-[240px_minmax(0,1fr)_400px]",
-      )}
-    >
+    // Wide (like Todoist): the sidebar runs down the left edge, collapsible; the list is centered
+    // in the rest, and the detail docks on the right on xl.
+    <div className="flex min-h-[calc(100dvh-52px)] lg:min-h-[calc(100dvh-80px)]">
       {/* Sidebar: inline from md up; a drawer on mobile. */}
-      <aside className="hidden md:block">
-        <div className="sticky top-6">{sidebar}</div>
-      </aside>
+      {sidebarOpen && (
+        <aside className="hidden w-[260px] shrink-0 border-r border-border bg-surface/40 md:block lg:w-[280px]">
+          <div className="sticky top-13 max-h-[calc(100dvh-52px)] overflow-y-auto px-3 py-5 lg:top-20 lg:max-h-[calc(100dvh-80px)]">
+            {sidebar}
+          </div>
+        </aside>
+      )}
+      <SearchPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        tasks={tasks}
+        places={places}
+        onOpenTask={(id) => {
+          setSelectedId(id);
+          setDetailOpen(true);
+        }}
+      />
       {/* Phones (ADR-066): the views open in a sheet, within thumb reach. */}
       <Dialog open={navOpen} onClose={() => setNavOpen(false)} title={w.menu}>
         <div className="-mx-2 [&_button]:min-h-11">{sidebar}</div>
@@ -504,19 +578,34 @@ export function TaskWorkspace({
         </Select>
       </FilterSheet>
 
-      <section aria-label={title} className="flex min-w-0 flex-col gap-3">
+      <section
+        aria-label={title}
+        className="mx-auto flex w-full max-w-[880px] min-w-0 flex-col gap-3 px-4 pt-6 pb-16 md:px-10 md:pt-8"
+      >
+        <div className="flex items-start gap-2">
+          {!sidebarOpen && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={w.showSidebar}
+              title={w.showSidebar}
+              className="mt-1 hidden size-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-active hover:text-fg md:grid"
+            >
+              <PanelLeftOpen className="size-[18px]" aria-hidden />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">{heading}</div>
+        </div>
         <header className="flex flex-wrap items-center gap-2">
           {/* Phones: the current view is the switcher ("Hoy · 2"); filters sit beside it. */}
           <button
             type="button"
             onClick={() => setNavOpen(true)}
             aria-haspopup="dialog"
-            aria-label={`${w.menu}: ${searching ? search.trim() : title}`}
+            aria-label={`${w.menu}: ${title}`}
             className="flex h-11 min-w-0 items-center gap-2 rounded-full border border-border pr-3 pl-4 md:hidden"
           >
-            <span className="truncate text-[16px] font-medium tracking-tight">
-              {searching ? `“${search.trim()}”` : title}
-            </span>
+            <span className="truncate text-[16px] font-medium tracking-tight">{title}</span>
             <span className="font-mono text-[12px] text-faint">{visible.length}</span>
             <ChevronDown className="size-4 shrink-0 text-muted" aria-hidden />
           </button>
@@ -528,10 +617,8 @@ export function TaskWorkspace({
             }
             onClick={() => setFiltersOpen(true)}
           />
-          <h2 className="hidden text-[18px] font-medium tracking-tight md:block">
-            {searching ? `“${search.trim()}”` : title}
-          </h2>
-          <span className="hidden font-mono text-[12px] text-faint md:inline">
+          <h2 className="hidden text-[22px] font-semibold tracking-tight md:block">{title}</h2>
+          <span className="hidden font-mono text-[13px] text-faint md:inline">
             {visible.length}
           </span>
           {pending && <span className="text-[12px] text-faint">{w.refreshing}</span>}
@@ -541,7 +628,7 @@ export function TaskWorkspace({
               aria-label={w.sort}
               value={sort}
               onChange={(e) => writePref(SORT, e.target.value)}
-              className="h-8 w-auto py-0 text-[12.5px]"
+              className="[field-sizing:content] h-8 w-auto py-0 text-[12.5px]"
             >
               {SORTS.map((s) => (
                 <option key={s} value={s}>
@@ -573,40 +660,57 @@ export function TaskWorkspace({
             {emptyText}
           </p>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-6">
             {groups.map((g) => (
               <div key={g.key} className="flex flex-col">
                 {w.groups[g.key as keyof typeof w.groups] && (
                   <h3
                     className={cn(
-                      "px-1 pb-1 font-mono text-[10px] tracking-[0.14em] uppercase",
-                      g.key === "overdue" ? "text-danger-text" : "text-faint",
+                      "border-b border-border px-1 pb-1.5 text-[13.5px] font-semibold",
+                      g.key === "overdue" ? "text-danger-text" : "text-fg2",
                     )}
                   >
-                    {w.groups[g.key as keyof typeof w.groups]} · {g.tasks.length}
+                    {w.groups[g.key as keyof typeof w.groups]}
+                    <span className="ml-2 font-mono text-[12px] font-normal text-faint">
+                      {g.tasks.length}
+                    </span>
                   </h3>
                 )}
-                <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
-                  {nest(g.tasks).map(({ task, depth }) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      depth={depth}
-                      today={today}
-                      timezone={timezone}
-                      showList={selection.kind !== "list" || searching}
-                      subtasks={tasks.filter((x) => x.parentId === task.id).length}
-                      selected={task.id === selectedId}
-                      onSelect={() => {
-                        setSelectedId(task.id);
-                        setDetailOpen(true);
-                      }}
-                      onToggle={(el) => toggle(task, el)}
-                      onDelete={() =>
-                        void mutate("delete", { taskId: task.id }, { kind: "remove", id: task.id })
-                      }
-                    />
-                  ))}
+                <ul className="divide-y divide-border">
+                  {rows
+                    .filter((r) => r.group === g.key)
+                    .map(({ task, depth }) => (
+                      <TaskRow
+                        key={task.id}
+                        task={task}
+                        depth={depth}
+                        today={today}
+                        timezone={timezone}
+                        showList={selection.kind !== "list"}
+                        subtasks={subtaskProgress(tasks, task.id)}
+                        folded={folded.has(task.id)}
+                        onFold={() =>
+                          setFolded((f) => {
+                            const next = new Set(f);
+                            if (!next.delete(task.id)) next.add(task.id);
+                            return next;
+                          })
+                        }
+                        selected={task.id === selectedId}
+                        onSelect={() => {
+                          setSelectedId(task.id);
+                          setDetailOpen(true);
+                        }}
+                        onToggle={(el) => toggle(task, el)}
+                        onDelete={() =>
+                          void mutate(
+                            "delete",
+                            { taskId: task.id },
+                            { kind: "remove", id: task.id },
+                          )
+                        }
+                      />
+                    ))}
                 </ul>
               </div>
             ))}
@@ -615,27 +719,29 @@ export function TaskWorkspace({
       </section>
 
       {detailOpen && selected && (
-        <TaskDetail
-          key={selected.id}
-          task={selected}
-          all={tasks}
-          overview={overview}
-          today={today}
-          timezone={timezone}
-          position={{ at: order.indexOf(selected.id), total: order.length }}
-          onClose={() => setDetailOpen(false)}
-          onStep={(d) => {
-            const next = order[order.indexOf(selected.id) + d];
-            if (next) setSelectedId(next);
-          }}
-          onToggle={toggle}
-          mutate={mutate}
-          onDeleted={() => {
-            setDetailOpen(false);
-            setSelectedId(null);
-          }}
-          onOpenTask={(id) => setSelectedId(id)}
-        />
+        <div className="xl:w-[400px] xl:shrink-0 xl:py-6 xl:pr-6">
+          <TaskDetail
+            key={selected.id}
+            task={selected}
+            all={tasks}
+            overview={overview}
+            today={today}
+            timezone={timezone}
+            position={{ at: order.indexOf(selected.id), total: order.length }}
+            onClose={() => setDetailOpen(false)}
+            onStep={(d) => {
+              const next = order[order.indexOf(selected.id) + d];
+              if (next) setSelectedId(next);
+            }}
+            onToggle={toggle}
+            mutate={mutate}
+            onDeleted={() => {
+              setDetailOpen(false);
+              setSelectedId(null);
+            }}
+            onOpenTask={(id) => setSelectedId(id)}
+          />
+        </div>
       )}
     </div>
   );
@@ -664,15 +770,15 @@ function NavItem({
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors",
-        inset && "pl-5",
+        "flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors",
+        inset && "pl-4",
         active ? "bg-accent-soft text-accent-text" : "text-fg2 hover:bg-active hover:text-fg",
       )}
     >
       <span className={cn("shrink-0", active ? "text-accent-text" : "text-faint")}>{icon}</span>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {count ? (
-        <span className={cn("font-mono text-[11px]", alert ? "text-danger-text" : "text-faint")}>
+        <span className={cn("font-mono text-[12px]", alert ? "text-danger-text" : "text-faint")}>
           {count}
         </span>
       ) : null}
@@ -690,9 +796,9 @@ function NewList({ onCreate }: { onCreate: (name: string) => void }) {
       <button
         type="button"
         onClick={() => setEditing(true)}
-        className="flex w-full items-center gap-2 rounded-lg py-1.5 pr-2 pl-5 text-left text-[12.5px] text-faint hover:text-fg"
+        className="flex w-full items-center gap-2.5 rounded-lg py-2 pr-2 pl-4 text-left text-[13.5px] text-faint hover:text-fg"
       >
-        <Plus className="size-3.5" aria-hidden />
+        <Plus className="size-[18px]" aria-hidden />
         {t.tasks.newList}
       </button>
     );
@@ -751,7 +857,8 @@ function FilterBar({
   const { t } = useI18n();
   const w = t.tasks.ws;
   const active = Boolean(filters.source || filters.priority || filters.label || filters.thisWeek);
-  const cls = stacked ? "" : "h-8 w-auto max-w-[11rem] py-0 text-[12.5px]";
+  // field-sizing: each select is as wide as its chosen option, never cut ("Cualquier prioridad").
+  const cls = stacked ? "" : "h-8 w-auto max-w-[16rem] py-0 text-[12.5px] [field-sizing:content]";
   return (
     <div
       role="group"
@@ -926,7 +1033,7 @@ function QuickAdd({
         submit();
       }}
       onFocus={() => setEngaged(true)}
-      className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 focus-within:border-accent-line md:py-2"
+      className="flex flex-col gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 focus-within:border-accent-line md:py-2.5"
     >
       <div className="flex items-center gap-2">
         <Plus className="size-4 shrink-0 text-accent-text" aria-hidden />
@@ -937,7 +1044,7 @@ function QuickAdd({
           placeholder={w.quickAdd}
           aria-label={t.tasks.newTitle}
           maxLength={500}
-          className="h-10 min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-faint md:h-8"
+          className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint md:h-9"
         />
       </div>
       <div
@@ -1059,7 +1166,7 @@ export function DueChip({ date, today, open }: { date: string; today: string; op
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-[11.5px]",
+        "inline-flex items-center gap-1 text-[12px]",
         overdue ? "text-danger-text" : date === today ? "text-accent-text" : "text-muted",
       )}
     >
@@ -1075,6 +1182,8 @@ function TaskRow({
   today,
   showList,
   subtasks,
+  folded,
+  onFold,
   selected,
   onSelect,
   onToggle,
@@ -1085,7 +1194,9 @@ function TaskRow({
   today: string;
   timezone: string;
   showList: boolean;
-  subtasks: number;
+  subtasks: { done: number; total: number };
+  folded: boolean;
+  onFold: () => void;
   selected: boolean;
   onSelect: () => void;
   onToggle: (element: Element) => void;
@@ -1105,12 +1216,28 @@ function TaskRow({
         setMenu({ x: e.clientX, y: e.clientY });
       }}
       className={cn(
-        "group flex items-start gap-3 px-3 py-2.5 transition-colors md:gap-2.5 md:py-[7px]",
+        "group relative flex items-start gap-3 rounded-lg py-3 pr-2 pl-7 transition-colors",
         selected ? "bg-accent-soft/60" : "hover:bg-active",
         pendingCreate && "opacity-60",
       )}
-      style={depth ? { paddingLeft: `${12 + depth * 22}px` } : undefined}
+      style={depth ? { paddingLeft: `${28 + depth * 32}px` } : undefined}
     >
+      {subtasks.total > 0 && (
+        <button
+          type="button"
+          onClick={onFold}
+          aria-expanded={!folded}
+          aria-label={`${t.tasks.ws.subtasks}: ${task.title}`}
+          className="absolute top-[13px] grid size-5 place-items-center rounded text-muted hover:bg-active hover:text-fg"
+          style={{ left: `${4 + depth * 32}px` }}
+        >
+          {folded ? (
+            <ChevronRight className="size-4" aria-hidden />
+          ) : (
+            <ChevronDown className="size-4" aria-hidden />
+          )}
+        </button>
+      )}
       <button
         type="button"
         role="checkbox"
@@ -1119,7 +1246,7 @@ function TaskRow({
         disabled={pendingCreate}
         onClick={(e) => onToggle(e.currentTarget)}
         className={cn(
-          "touch-hit mt-[2px] grid size-5 shrink-0 place-items-center rounded-full border transition-colors md:mt-[3px] md:size-[17px]",
+          "touch-hit mt-[1px] grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] transition-colors",
           done
             ? "border-accent bg-accent text-accent-fg"
             : task.priority === "high"
@@ -1138,13 +1265,13 @@ function TaskRow({
       >
         <span
           className={cn(
-            "block truncate text-[15px] leading-6 md:text-[13.5px] md:leading-5",
+            "block truncate text-[15px] leading-[22px]",
             done && "text-faint line-through",
           )}
         >
           {task.title}
         </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+        <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 empty:hidden">
           {task.dueDate && <DueChip date={task.dueDate} today={today} open={!done} />}
           {task.recurrence && (
             <span
@@ -1156,16 +1283,22 @@ function TaskRow({
             </span>
           )}
           <PriorityFlag priority={task.priority} />
-          {subtasks > 0 && (
-            <span className="text-[11.5px] text-muted">{t.tasks.ws.subtaskCount(subtasks)}</span>
+          {subtasks.total > 0 && (
+            <span
+              className="inline-flex items-center gap-1 text-[12px] text-muted"
+              aria-label={t.tasks.ws.subtaskCount(subtasks.total)}
+            >
+              <ListTree className="size-3.5" aria-hidden />
+              {subtasks.done}/{subtasks.total}
+            </span>
           )}
           {(task.labels ?? []).map((l) => (
-            <span key={l} className="text-[11.5px] text-accent-text/80">
+            <span key={l} className="text-[12px] text-accent-text/80">
               #{l}
             </span>
           ))}
           {showList && (
-            <span className="truncate text-[11.5px] text-faint">
+            <span className="truncate text-[12px] text-faint">
               {task.provenance.listName
                 ? `${task.provenance.listName} · ${task.provenance.source}`
                 : task.provenance.source}

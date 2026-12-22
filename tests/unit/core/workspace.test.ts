@@ -3,7 +3,12 @@ import { z } from "zod";
 
 import { buildContextPackage } from "@/core/agents/context";
 import { executeToolCall } from "@/core/agents/executor";
-import { ToolRegistry, type ProviderFactory, type ToolDefinition } from "@/core/agents/tools";
+import {
+  ToolRegistry,
+  type ProviderFactory,
+  type ToolDefinition,
+  type ToolDisplay,
+} from "@/core/agents/tools";
 import type { CalendarEvent, CalendarProvider } from "@/core/capabilities/calendar";
 import type { Task } from "@/core/capabilities/tasks";
 import type { KnowledgeHit, KnowledgeReader } from "@/core/knowledge/model";
@@ -15,6 +20,7 @@ import {
   intentForTool,
   reconcileOps,
   surfacesFromOutcome,
+  fitResult,
 } from "@/core/workspace/from-results";
 import {
   applyOp,
@@ -959,5 +965,19 @@ describe("meeting prep", () => {
     // Surfaces carry snapshots, not bodies.
     expect(JSON.stringify(ws.value.surfaces)).not.toContain('"body"');
     expect(surfaceId("meeting", ALEX.id)).toBe(surfaceId("meeting", ALEX.id));
+  });
+});
+
+describe("fitResult", () => {
+  it("cuts a long list to fit instead of dropping it, keeping the real total", () => {
+    const tx = { id: "x", description: "y".repeat(400) };
+    const d = { kind: "finance_transactions", transactions: Array(57).fill(tx), total: 57 };
+    const fitted = fitResult(d as unknown as ToolDisplay, 8_000) as unknown as typeof d;
+    expect(JSON.stringify(fitted).length).toBeLessThanOrEqual(8_000);
+    expect(fitted.transactions.length).toBeGreaterThan(10);
+    expect(fitted.total).toBe(57);
+    expect(
+      fitResult({ kind: "text", text: "z".repeat(9_000) } as unknown as ToolDisplay, 8_000),
+    ).toBeNull();
   });
 });

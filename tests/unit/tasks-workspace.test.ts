@@ -10,6 +10,7 @@ import {
   parseSelection,
   selectionQuery,
   sortTasks,
+  subtaskProgress,
   viewCounts,
 } from "@/features/tasks/views";
 
@@ -178,6 +179,20 @@ describe("subtasks and URLs", () => {
       [child.id, 1],
       [orphan.id, 0],
     ]);
+  });
+
+  it("subtasks from another group follow their parent; a folded parent hides them", () => {
+    const parent = task({ dueDate: TODAY });
+    const undated = task({ parentId: parent.id });
+    const done = task({ parentId: parent.id, status: "completed" });
+    expect(nest([parent], [undated]).map((r) => [r.task.id, r.depth])).toEqual([
+      [parent.id, 0],
+      [undated.id, 1],
+    ]);
+    expect(nest([parent], [undated], new Set([parent.id])).map((r) => r.task.id)).toEqual([
+      parent.id,
+    ]);
+    expect(subtaskProgress([parent, undated, done], parent.id)).toEqual({ done: 1, total: 2 });
   });
 
   it("selection round-trips through the URL; Today is the default entry", () => {
