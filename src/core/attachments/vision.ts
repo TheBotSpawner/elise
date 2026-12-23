@@ -15,9 +15,9 @@ export const isImage = (a: { mimeType: string }) => ATTACHMENT_TYPES[a.mimeType]
 /** Requests that need every word: read, copy, extract, list, act on what is written. */
 const READING =
   /\b(qu[eé] dice|le[eé]|leer|lee|transcrib\w*|copi\w*|extra\w*|[ií]tems?|items?|lista|agreg\w*|sum\w*|carg\w*|anot\w*|texto|escrit\w*|pizarr\w*|nota|notas|recibo|ticket|factura|formulario|tabla|error|mensaje de error|captura|screenshot|what does it say|read|text|extract|copy|add|list|whiteboard|receipt|invoice|form|table|handwrit\w*)\b/i;
-/** File names of document-like images (screenshots, scans, whiteboards…). */
+/** File names of document-like images (screenshots, pasted images, scans, whiteboards…). */
 const DOCUMENT_NAME =
-  /(screenshot|captura|screen ?shot|scan|escane|whiteboard|pizarra|receipt|recibo|ticket|factura|invoice|nota|note|form|learning|lista|list|board)/i;
+  /(screenshot|captura|pegada|pasted|screen ?shot|scan|escane|whiteboard|pizarra|receipt|recibo|ticket|factura|invoice|nota|note|form|learning|lista|list|board)/i;
 
 /**
  * High detail when the words matter (reading, extracting, acting on written content; a
