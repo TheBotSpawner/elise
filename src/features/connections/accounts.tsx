@@ -658,7 +658,9 @@ export function DisconnectButton({ connection: c }: { connection: ConnectionView
           ? t.connections.disconnectMicrosoftConsequences
           : c.providerKey === "slack"
             ? t.connections.disconnectSlackConsequences
-            : t.connections.disconnectGoogleConsequences;
+            : c.providerKey === "todoist"
+              ? t.connections.disconnectTodoistConsequences
+              : t.connections.disconnectGoogleConsequences;
   return (
     <>
       <Button

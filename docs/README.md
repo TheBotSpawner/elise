@@ -61,6 +61,7 @@ These documents are the source of truth for product and architecture decisions. 
 | ADR-145 | Módulo Nutrición (fase 1): diario con instantáneas inmutables, motor determinístico (desconocido ≠ cero), USDA FDC + Open Food Facts, agua, metas versionadas, herramientas de chat/MCP; migración 072 sin aplicar |
 | ADR-146 | Importar extractos bancarios en PDF de cualquier banco: la IA lee el texto, Core conserva solo importes que figuran en el extracto y corrige el signo con el saldo; luego el flujo CSV de siempre |
 | ADR-147 | Deudas con personas como cuentas tipo `debt` (negativo = le debés, positivo = te debe); pagar o cobrar es una transferencia. Nuevo tipo de cuenta `investment` (migración 073) |
+| ADR-148 | Todoist como proveedor de Tareas: proyectos = listas, subtareas y prioridad propias de Todoist, etiquetas de ELISE; OAuth con PKCE (migración 074) |
 | ADR-148 | Respuestas con botones en la transcripción (`ui.ask`: tocar una opción es escribirla, no aprueba nada), aprobaciones también ahí, pasos cerrados y agrupados, un acceso por fuente, calendario según el ancho de la tarjeta |
 | ADR-149 | Lo escrito le gana a lo que se oyó: un nombre dictado se escribe como figura en la captura, el correo o el banco; las imágenes pegadas se leen con detalle alto |
 | ADR-117 | Broadlink found by Desktop (local hello; the engine in WSL2 only sees DHCP), published IR profiles (SmartIR) before learning |

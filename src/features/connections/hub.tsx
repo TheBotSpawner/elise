@@ -335,11 +335,13 @@ function useConnectionReturn() {
           ? t.connections.connectedNotionToast
           : provider === "spotify"
             ? t.connections.connectedSpotifyToast
-            : provider === "microsoft"
-              ? t.connections.connectedMicrosoftToast
-              : provider === "slack"
-                ? t.connections.slack.connectedToast
-                : t.connections.connectedToast,
+            : provider === "todoist"
+              ? t.connections.connectedTodoistToast
+              : provider === "microsoft"
+                ? t.connections.connectedMicrosoftToast
+                : provider === "slack"
+                  ? t.connections.slack.connectedToast
+                  : t.connections.connectedToast,
       );
     if (missing) {
       const names = missing

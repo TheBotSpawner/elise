@@ -75,6 +75,14 @@ import {
   isSpotifyConfigured,
   spotifyOAuthConfig,
 } from "@/infrastructure/providers/spotify/oauth";
+import {
+  buildTodoistAuthorizationUrl,
+  exchangeTodoistCode,
+  fetchTodoistUser,
+  isTodoistConfigured,
+  revokeTodoistToken,
+  todoistOAuthConfig,
+} from "@/infrastructure/providers/todoist/oauth";
 import { rateLimit } from "@/infrastructure/rate-limit";
 import { createAdminClient } from "@/infrastructure/supabase/admin";
 
@@ -983,6 +991,7 @@ export async function listConnections(auth: AuthContext): Promise<{
   spotifyAvailable: boolean;
   youtubeAvailable: boolean;
   slackAvailable: boolean;
+  todoistAvailable: boolean;
 }> {
   const [conns, caps, bindings] = await Promise.all([
     auth.db
@@ -1009,6 +1018,7 @@ export async function listConnections(auth: AuthContext): Promise<{
     spotify: isSpotifyConfigured(),
     youtube: isYouTubeConfigured(),
     slack: isSlackConfigured(),
+    todoist: isTodoistConfigured(),
   };
   const connections = (conns.data ?? []).map((c): ConnectionView => {
     const capabilities = (caps.data ?? [])
@@ -1052,6 +1062,7 @@ export async function listConnections(auth: AuthContext): Promise<{
     spotifyAvailable: available.spotify ?? false,
     youtubeAvailable: available.youtube ?? false,
     slackAvailable: available.slack ?? false,
+    todoistAvailable: available.todoist ?? false,
   };
 }
 
@@ -1176,7 +1187,9 @@ export async function disconnectConnection(auth: AuthContext, connectionId: stri
       ? await revokeToken(credential.refreshToken ?? credential.accessToken)
       : connection.provider_key === "slack"
         ? await revokeSlackToken(credential.accessToken)
-        : false;
+        : connection.provider_key === "todoist"
+          ? await revokeTodoistToken(credential.accessToken)
+          : false;
   await vault.remove(ref);
   // Sync stops now, and what ELISE indexed through this account is deleted.
   await purgeConnectionKnowledge(auth.workspaceId, connectionId);
@@ -1536,6 +1549,156 @@ export async function completeSpotifyConnection(
   return connectionId;
 }
 
+// ── Todoist (ADR-148) ────────────────────────────────────────────────────────
+
+/** Starts Todoist's consent (authorization code + PKCE; the secret stays on the server). */
+export async function startTodoistConnection(
+  auth: AuthContext,
+  origin: string,
+  returnPath?: string | null,
+): Promise<string> {
+  rateLimit(`oauth.start:${auth.userId}`, 10, 60_000);
+  const config = todoistOAuthConfig(origin);
+  const { state, hash } = createState();
+  const pkce = createPkce();
+  const { error } = await auth.db.from("oauth_states").insert({
+    state_hash: hash,
+    workspace_id: auth.workspaceId,
+    user_id: auth.userId,
+    provider_key: "todoist",
+    capabilities: ["tasks"],
+    return_path: safeReturnPath(returnPath),
+    code_verifier_ciphertext: encrypt(pkce.verifier, `oauth_state:${hash}`),
+  });
+  if (error)
+    throw new AppError("INTERNAL_ERROR", "Could not start the connection", { cause: error });
+  return buildTodoistAuthorizationUrl(config, { state, codeChallenge: pkce.challenge });
+}
+
+/** Todoist's callback: one Todoist account per workspace; reconnecting the same one resumes it. */
+export async function completeTodoistConnection(
+  auth: AuthContext,
+  params: {
+    code: string | null;
+    state: string | null;
+    error: string | null;
+    origin: string;
+    onReturnPath?: (path: ReturnPath) => void;
+  },
+): Promise<string> {
+  if (!params.state) throw new AppError("VALIDATION_ERROR", "Missing authorization state");
+  const stateHash = hashState(params.state);
+  const { data: pending } = await auth.db
+    .from("oauth_states")
+    .delete()
+    .eq("state_hash", stateHash)
+    .eq("user_id", auth.userId)
+    .eq("workspace_id", auth.workspaceId)
+    .select("*")
+    .maybeSingle();
+  validatePendingAuthorization(pending, {
+    userId: auth.userId,
+    workspaceId: auth.workspaceId,
+    providerKey: "todoist",
+    now: new Date(),
+  });
+  params.onReturnPath?.(safeReturnPath(pending!.return_path));
+  if (params.error || !params.code)
+    throw new AppError("PERMISSION_DENIED", "Todoist access was not granted", {
+      recovery: "retry",
+    });
+
+  const verifier = decrypt(pending!.code_verifier_ciphertext, `oauth_state:${stateHash}`);
+  const tokens = await exchangeTodoistCode(
+    todoistOAuthConfig(params.origin),
+    params.code,
+    verifier,
+  );
+  const user = await fetchTodoistUser(tokens.accessToken);
+  const admin = createAdminClient();
+
+  const { data: current } = await auth.db
+    .from("provider_connections")
+    .select("id, external_account_id")
+    .eq("workspace_id", auth.workspaceId)
+    .eq("provider_key", "todoist")
+    .neq("status", "disconnected")
+    .maybeSingle();
+  if (current && current.external_account_id !== user.id)
+    throw new AppError(
+      "CONFLICT",
+      "Another Todoist account is already connected. Disconnect it first to use this one.",
+      { recovery: "review" },
+    );
+  const { data: same } = current
+    ? { data: current }
+    : await auth.db
+        .from("provider_connections")
+        .select("id, external_account_id")
+        .eq("workspace_id", auth.workspaceId)
+        .eq("provider_key", "todoist")
+        .eq("external_account_id", user.id)
+        .maybeSingle();
+  const label = user.email ?? user.name ?? "Todoist";
+  let connectionId = same?.id ?? null;
+  if (connectionId) {
+    await admin
+      .from("provider_connections")
+      .update({
+        status: "connected",
+        last_connected_at: new Date().toISOString(),
+        last_error_code: null,
+        disconnected_at: null,
+      })
+      .eq("id", connectionId)
+      .eq("workspace_id", auth.workspaceId);
+  } else {
+    const { data, error } = await admin
+      .from("provider_connections")
+      .insert({
+        workspace_id: auth.workspaceId,
+        provider_key: "todoist",
+        created_by_user_id: auth.userId,
+        external_account_id: user.id,
+        display_name: await uniqueAlias(auth, "Todoist", "Todoist"),
+        account_label: label,
+        status: "connected",
+        auth_metadata: {},
+      })
+      .select("id")
+      .single();
+    if (error)
+      throw new AppError("INTERNAL_ERROR", "Could not save the connection", { cause: error });
+    connectionId = data.id;
+  }
+  const scopes = ["data:read_write", "data:delete"];
+  await new SupabaseCredentialVault(admin, "todoist").write(
+    { connectionId, workspaceId: auth.workspaceId },
+    {
+      accessToken: tokens.accessToken,
+      accessTokenExpiresAt: tokens.expiresAt.toISOString(),
+      refreshToken: tokens.refreshToken,
+      scopes,
+    },
+  );
+  await auth.db.from("connection_capabilities").upsert(
+    {
+      workspace_id: auth.workspaceId,
+      connection_id: connectionId,
+      capability_key: "tasks",
+      enabled: true,
+      permission_level: "write",
+      authorized_scopes: scopes,
+    },
+    { onConflict: "connection_id,capability_key" },
+  );
+  await ensureBinding(auth, connectionId, "tasks");
+  await audit(auth, connectionId, same ? "connection.reauthorized" : "connection.created", {
+    provider: "todoist",
+  });
+  return connectionId;
+}
+
 export function isYouTubeConfigured(): boolean {
   return Boolean(serverEnv().YOUTUBE_API_KEY);
 }
@@ -1637,8 +1800,10 @@ export function configuredProviders(list: {
   spotifyAvailable: boolean;
   youtubeAvailable: boolean;
   slackAvailable: boolean;
+  todoistAvailable: boolean;
 }): Record<string, boolean> {
   return {
+    todoist: list.todoistAvailable,
     slack: list.slackAvailable,
     google: list.googleAvailable,
     microsoft: list.microsoftAvailable,

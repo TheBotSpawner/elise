@@ -1533,6 +1533,7 @@ export const en = {
       google: "Calendar, Gmail, Drive, Tasks and Sheets.",
       notion: "Pages, documents and databases.",
       spotify: "Play and control music with ELISE.",
+      todoist: "Your Todoist projects, tasks and sub-tasks, in Tasks.",
       youtube: "Search and play music and videos on screen.",
       microsoft: "Outlook mail (work, school or personal).",
       slack: "Search conversations, understand your team's context and communicate.",
@@ -1545,6 +1546,8 @@ export const en = {
         "Connect Outlook mail from one or more Microsoft accounts — work, school or personal. Calendar, OneDrive and To Do come later.",
       notion:
         "Connect a Notion workspace: its pages become Knowledge, its databases structured data.",
+      todoist:
+        "Connect your Todoist account: its projects show up as lists in Tasks, with their own sub-tasks and priorities. ELISE asks before deleting.",
       spotify:
         "Connect your Spotify account so ELISE can play, skip, change volume and move music between devices.",
       youtube: "Search and play with the official YouTube player, on screen. No account needed.",
@@ -1590,6 +1593,8 @@ export const en = {
     musicCapabilities: "Search · play · skip · volume · devices",
     youtubeCapabilities: "Search · play on screen · skip in ELISE's queue · volume",
     connectedSpotifyToast: "Spotify connected",
+    connectedTodoistToast: "Todoist connected",
+    todoistCapabilities: "Projects · tasks · sub-tasks · priorities",
     disconnectMusicConsequences: [
       "ELISE stops controlling music through this account.",
       "Nothing in the provider is changed or deleted.",
@@ -1616,6 +1621,11 @@ export const en = {
     notionPermissions:
       "Reads the pages you shared with ELISE. Mapped databases change only when you ask, and bulk changes ask first.",
     disconnectTitle: (name: string) => `Disconnect “${name}”?`,
+    disconnectTodoistConsequences: [
+      "ELISE stops reading and changing your Todoist tasks, and its access is revoked at Todoist.",
+      "Pending approvals for this account are cancelled.",
+      "Nothing is deleted in Todoist. Your ELISE tasks stay.",
+    ],
     disconnectGoogleConsequences: [
       "ELISE stops reading and changing this account's calendar, tasks and email, and its access is revoked at Google.",
       "What ELISE indexed from its Drive and Sheets is removed from Knowledge and Finance.",

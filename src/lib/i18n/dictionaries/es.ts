@@ -1554,6 +1554,7 @@ export const es: Dictionary = {
       google: "Calendar, Gmail, Drive, Tasks y Sheets.",
       notion: "Páginas, documentos y bases de datos.",
       spotify: "Reproducí y controlá música con ELISE.",
+      todoist: "Tus proyectos, tareas y subtareas de Todoist, en Tareas.",
       youtube: "Buscá y reproducí música y videos en pantalla.",
       microsoft: "Correo de Outlook (trabajo, escuela o personal).",
       slack: "Buscá conversaciones, entendé el contexto de tu equipo y comunicate.",
@@ -1566,6 +1567,8 @@ export const es: Dictionary = {
         "Conectá el correo de Outlook de una o varias cuentas de Microsoft, de trabajo, escuela o personales. Calendar, OneDrive y To Do llegan después.",
       notion:
         "Conectá un espacio de Notion: sus páginas son Conocimiento y sus bases, datos estructurados.",
+      todoist:
+        "Conectá tu cuenta de Todoist: sus proyectos aparecen como listas en Tareas, con subtareas y prioridades propias. ELISE pide confirmación antes de borrar.",
       spotify:
         "Conectá tu cuenta de Spotify para que ELISE ponga, pase, cambie el volumen y mueva la música entre dispositivos.",
       youtube:
@@ -1613,6 +1616,8 @@ export const es: Dictionary = {
     musicCapabilities: "Buscar · reproducir · pasar · volumen · dispositivos",
     youtubeCapabilities: "Buscar · reproducir en pantalla · pasar en la cola de ELISE · volumen",
     connectedSpotifyToast: "Spotify conectado",
+    connectedTodoistToast: "Todoist conectado",
+    todoistCapabilities: "Proyectos · tareas · subtareas · prioridades",
     disconnectMusicConsequences: [
       "ELISE deja de controlar la música con esta cuenta.",
       "No se cambia ni se borra nada en el proveedor.",
@@ -1638,6 +1643,11 @@ export const es: Dictionary = {
     notionPermissions:
       "Lee las páginas que compartiste con ELISE. Las bases mapeadas cambian solo cuando lo pedís, y los cambios masivos piden confirmación.",
     disconnectTitle: (name: string) => `¿Desconectar “${name}”?`,
+    disconnectTodoistConsequences: [
+      "ELISE deja de leer y modificar tus tareas de Todoist, y su acceso se revoca en Todoist.",
+      "Se cancelan las aprobaciones pendientes de esta cuenta.",
+      "No se borra nada en Todoist. Tus tareas de ELISE se quedan.",
+    ],
     disconnectGoogleConsequences: [
       "ELISE deja de leer y modificar el calendario, las tareas y el correo de esta cuenta, y su acceso se revoca en Google.",
       "Lo que ELISE indexó de Drive y Sheets se quita de Conocimiento y Finanzas.",

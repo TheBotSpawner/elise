@@ -143,6 +143,10 @@ const serverEnvSchema = z.object({
   SPOTIFY_CLIENT_ID: z.string().min(1).optional(),
   SPOTIFY_CLIENT_SECRET: z.string().min(1).optional(),
   SPOTIFY_REDIRECT_URI: z.string().url().optional(),
+  /** Tasks (ADR-148): a Todoist app (developer.todoist.com/appconsole). Redirect defaults to the app URL. */
+  TODOIST_CLIENT_ID: z.string().min(1).optional(),
+  TODOIST_CLIENT_SECRET: z.string().min(1).optional(),
+  TODOIST_REDIRECT_URI: z.string().url().optional(),
   /** YouTube Data API v3 key (search only; playback is the official embedded player). */
   YOUTUBE_API_KEY: z.string().min(1).optional(),
   NOTION_OAUTH_CLIENT_ID: z.string().min(1).optional(),

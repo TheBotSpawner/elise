@@ -95,6 +95,11 @@ import {
   TaskEnrichmentStore,
 } from "@/infrastructure/providers/task-enrichment";
 import { TaskRecurrenceStore } from "@/infrastructure/providers/task-recurrence";
+import { todoistOAuthConfig } from "@/infrastructure/providers/todoist/oauth";
+import {
+  TodoistTasksProvider,
+  TodoistTokenProvider,
+} from "@/infrastructure/providers/todoist/tasks";
 import { YouTubeMusicProvider } from "@/infrastructure/providers/youtube/music";
 import { createAdminClient } from "@/infrastructure/supabase/admin";
 import { SupabaseActionLog } from "@/infrastructure/supabase/repositories/action-log";
@@ -372,6 +377,20 @@ function providerFactory(
           new GoogleTasksProvider(
             { connectionId: binding.connectionId, label: binding.label },
             googleHttp(binding.connectionId),
+          ),
+        );
+      }
+      if (binding.providerKey === "todoist") {
+        const ref = { connectionId: binding.connectionId, workspaceId: auth.workspaceId };
+        return enrich(
+          new TodoistTasksProvider(
+            { connectionId: binding.connectionId, label: binding.label },
+            new TodoistTokenProvider(ref, {
+              vault: new SupabaseCredentialVault(createAdminClient(), "todoist"),
+              config: () => todoistOAuthConfig(),
+              onReauthorizationRequired: (r, code) =>
+                markNeedsReauthorization(auth, r, code, "Todoist"),
+            }),
           ),
         );
       }
