@@ -43,6 +43,10 @@ describe("image detail", () => {
     );
     expect(imageDetail({ name: "IMG_1.jpg", message: "¿Qué dice esta foto?" })).toBe("high");
     expect(imageDetail({ name: "Screenshot 2026-10-14.png", message: "mirá" })).toBe("high");
+    // A pasted image is nearly always a screenshot (ADR-149).
+    expect(imageDetail({ name: "pegada-20261223-155700.png", message: "te lo dije mal" })).toBe(
+      "high",
+    );
     expect(imageDetail({ name: "IMG_1.jpg", message: "¡qué lindo atardecer!" })).toBe("auto");
     // Big or very tall images would lose their text when downscaled.
     expect(imageDetail({ name: "a.jpg", message: "mirá", width: 3000, height: 2000 })).toBe("high");
@@ -178,6 +182,9 @@ describe("the model input", () => {
       content: expect.stringContaining("Agregame estos ítems"),
       images: [{ url: "data:image/jpeg;base64,A", detail: "high" }],
     });
+    // The image's spelling beats the transcript's (ADR-149).
+    expect(pkg.instructions).toMatch(/come from the image, letter by letter/);
+    expect(pkg.instructions).toContain("What is written beats what was heard");
   });
 
   it("ambiguous and unavailable images are explained, never 'attach it again' by default", () => {
