@@ -420,6 +420,23 @@ export const es: Dictionary = {
     approvedStatus: "Aprobado y hecho",
     rejectedStatus: "No se hizo · no se cambió nada",
     waitingDetail: "Esperando tu aprobación",
+    bulk: {
+      selectAll: (n: number) => `Seleccionar todas (${n})`,
+      clear: "Quitar selección",
+      selected: (n: number) => (n === 1 ? "1 seleccionada" : `${n} seleccionadas`),
+      choose: (summary: string) => `Seleccionar: ${summary}`,
+      approve: (n: number) => `Aprobar (${n})`,
+      reject: (n: number) => `Rechazar (${n})`,
+      confirmApprove: (n: number) => (n === 1 ? "¿Aprobar 1 acción?" : `¿Aprobar ${n} acciones?`),
+      confirmReject: (n: number) => (n === 1 ? "¿Rechazar 1 acción?" : `¿Rechazar ${n} acciones?`),
+      approveBody: "Se hace cada una, una por una. Revisá la lista:",
+      rejectBody: "No se hace ninguna y no cambia nada.",
+      progress: (done: number, total: number) => `Resolviendo ${done} de ${total}…`,
+      approvedAll: (n: number) => (n === 1 ? "1 aprobada y hecha" : `${n} aprobadas y hechas`),
+      rejectedAll: (n: number) => (n === 1 ? "1 rechazada" : `${n} rechazadas`),
+      partial: (ok: number, failed: number) =>
+        `${ok} listas · ${failed} no se pudieron completar (siguen en la lista si se pueden reintentar)`,
+    },
   },
   tasks: {
     title: "Tareas",

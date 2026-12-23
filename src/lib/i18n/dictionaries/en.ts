@@ -417,6 +417,23 @@ export const en = {
     approvedStatus: "Approved and done",
     rejectedStatus: "Not done · nothing was changed",
     waitingDetail: "Waiting for your approval",
+    bulk: {
+      selectAll: (n: number) => `Select all (${n})`,
+      clear: "Clear selection",
+      selected: (n: number) => `${n} selected`,
+      choose: (summary: string) => `Select: ${summary}`,
+      approve: (n: number) => `Approve (${n})`,
+      reject: (n: number) => `Reject (${n})`,
+      confirmApprove: (n: number) => (n === 1 ? "Approve 1 action?" : `Approve ${n} actions?`),
+      confirmReject: (n: number) => (n === 1 ? "Reject 1 action?" : `Reject ${n} actions?`),
+      approveBody: "Each one runs, one after another. Check the list:",
+      rejectBody: "None of them runs and nothing changes.",
+      progress: (done: number, total: number) => `Resolving ${done} of ${total}…`,
+      approvedAll: (n: number) => `${n} approved and done`,
+      rejectedAll: (n: number) => `${n} rejected`,
+      partial: (ok: number, failed: number) =>
+        `${ok} done · ${failed} couldn't be completed (they stay listed if they can be retried)`,
+    },
   },
   tasks: {
     title: "Tasks",
