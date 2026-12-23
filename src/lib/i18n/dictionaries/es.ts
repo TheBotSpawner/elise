@@ -3827,7 +3827,6 @@ export const es: Dictionary = {
     back: "Volver al espacio de trabajo",
     dismiss: "Quitar",
     focus: "Mostrar en el espacio de trabajo",
-    shown: "En el espacio de trabajo",
     economy: {
       market: "Mercado",
       buy: "Compra",
@@ -4023,7 +4022,6 @@ export const es: Dictionary = {
     noDetail: "No hay más para mostrar.",
     resume: "Continuar:",
     resumeLabel: "Espacio de trabajo",
-    approvalPending: "Esperando tu aprobación",
     web: {
       read: "leída",
       snippet: "resumen del buscador",

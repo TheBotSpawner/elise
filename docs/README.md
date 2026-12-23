@@ -61,7 +61,11 @@ These documents are the source of truth for product and architecture decisions. 
 | ADR-145 | Módulo Nutrición (fase 1): diario con instantáneas inmutables, motor determinístico (desconocido ≠ cero), USDA FDC + Open Food Facts, agua, metas versionadas, herramientas de chat/MCP; migración 072 sin aplicar |
 | ADR-146 | Importar extractos bancarios en PDF de cualquier banco: la IA lee el texto, Core conserva solo importes que figuran en el extracto y corrige el signo con el saldo; luego el flujo CSV de siempre |
 | ADR-147 | Deudas con personas como cuentas tipo `debt` (negativo = le debés, positivo = te debe); pagar o cobrar es una transferencia. Nuevo tipo de cuenta `investment` (migración 073) |
+<<<<<<< HEAD
 | ADR-148 | Todoist como proveedor de Tareas: proyectos = listas, subtareas y prioridad propias de Todoist, etiquetas de ELISE; OAuth con PKCE (migración 074) |
+=======
+| ADR-148 | Respuestas con botones en la transcripción (`ui.ask`: tocar una opción es escribirla, no aprueba nada), aprobaciones también ahí, pasos cerrados y agrupados, un acceso por fuente, calendario según el ancho de la tarjeta |
+>>>>>>> 5fb394321ff1163a78e4c00268baac6a8984ba7c
 | ADR-117 | Broadlink found by Desktop (local hello; the engine in WSL2 only sees DHCP), published IR profiles (SmartIR) before learning |
 | ADR-118 | Smart Life / Tuya: remotes already set up in Smart Life imported as ready devices, sent through Tuya's cloud (dev-linked account; consumer OAuth blocked), off by default |
 | ADR-119 | Smart Life / Tuya multiusuario: cada persona conecta SU cuenta por el OAuth oficial de Tuya (H5, su centro de datos), tokens cifrados por conexión, dispositivos de nube sin hub (migración 067), aislamiento por workspace |

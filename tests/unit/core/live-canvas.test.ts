@@ -404,6 +404,26 @@ describe("ui tools for the Live Canvas", () => {
     });
   });
 
+  it("answers to a question are offered, never run or put on the Canvas (ADR-148)", async () => {
+    const ws = new FakeWorkspace();
+    const { ports } = makePorts([]);
+    const ctx = makeCtx({ workspace: ws });
+    const call = (args: object) => executeToolCall(ports, ctx, { name: "ui.ask", args });
+    const question = "¿Uso el 17 de noviembre?";
+    const options = [{ label: "Sí, usá el 17" }, { label: "No, usá hoy", detail: "23 dic" }];
+    expect(await call({ question, options })).toMatchObject({
+      status: "succeeded",
+      display: { kind: "choices", question, options },
+    });
+    expect(ws.value.surfaces).toHaveLength(0);
+    for (const bad of [
+      options.slice(0, 1),
+      [...options, ...options, ...options],
+      [{ label: "Sí" }, { label: "sí" }],
+    ])
+      expect(await call({ question, options: bad })).toMatchObject({ status: "failed" });
+  });
+
   it("present a chart only as a valid template grounded in visible Surfaces", async () => {
     const ws = new FakeWorkspace();
     ws.apply([{ op: "present", surface: draft("a"), at: AT }]);

@@ -226,6 +226,8 @@ export type ToolDisplay =
       task: Task;
       change: "created" | "updated" | "completed" | "reopened" | "deleted";
     }
+  /** ELISE's own question with its likely answers (ADR-148). Not an approval: it runs nothing. */
+  | { kind: "choices"; question: string; options: { label: string; detail?: string }[] }
   | { kind: "task_list"; tasks: Task[] }
   | { kind: "task_lists"; lists: TaskList[] }
   | {

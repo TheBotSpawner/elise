@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import type { ClientToolTrace } from "@/application/chat-protocol";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@/features/workspace/activity-labels";
 import { useIsDesktop } from "@/hooks/use-is-desktop";
 import { useI18n } from "@/lib/i18n/client";
+import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { cn } from "@/lib/utils";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -29,30 +30,21 @@ function formatSeconds(ms: number | undefined): string {
 
 /**
  * Tool execution trace (reference Chat). Live while running: rows enter with an 80 ms stagger,
- * the running icon turns once per 900 ms. Collapses to its summary 1.5 s after the final answer.
+ * the running icon turns once per 900 ms. One closed line by default (ADR-148): while it runs, the
+ * line says what ELISE is doing; the steps open only when the person asks for them.
  */
 export function ToolTrace({ tools: all, running }: { tools: ClientToolTrace[]; running: boolean }) {
   // Presentation steps arrange the workspace; the trace lists the work and its sources.
   const tools = visibleSteps(all.filter((s) => !isPresentationTool(s.name)));
   const { t } = useI18n();
   const desktop = useIsDesktop();
-  const [open, setOpen] = useState(running);
-  const [wasRunning, setWasRunning] = useState(running);
-
-  // Open while running; auto-collapse 1.5 s after the answer completes.
-  if (running !== wasRunning) {
-    setWasRunning(running);
-    if (running) setOpen(true);
-  }
-  useEffect(() => {
-    if (running || !wasRunning) return;
-    const timer = setTimeout(() => setOpen(false), 1500);
-    return () => clearTimeout(timer);
-  }, [running, wasRunning]);
+  const [open, setOpen] = useState(false);
 
   if (tools.length === 0) return null;
   const waiting = tools.filter((s) => s.outcome?.status === "approval_required").length;
   const done = tools.length - waiting;
+  const current = running ? tools.findLast((s) => !s.outcome) : undefined;
+  const rows = groupSteps(t, tools);
   const total = tools.reduce((sum, s) => sum + (s.durationMs ?? 0), 0);
 
   return (
@@ -67,7 +59,11 @@ export function ToolTrace({ tools: all, running }: { tools: ClientToolTrace[]; r
         className="flex h-11 w-full items-center gap-2.5 px-4 text-left text-[13px] text-muted"
       >
         {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
-        {desktop || waiting === 0 ? (
+        {current ? (
+          <span role="status" className="min-w-0 truncate text-fg">
+            {activityLabel(t, current.name, true)}…
+          </span>
+        ) : desktop || waiting === 0 ? (
           <span className="text-fg">{t.chat.steps(tools.length)}</span>
         ) : (
           <>
@@ -88,8 +84,8 @@ export function ToolTrace({ tools: all, running }: { tools: ClientToolTrace[]; r
             transition={{ duration: 0.2, ease: EASE }}
             className="flex flex-col pb-2"
           >
-            {tools.map((step, i) => (
-              <TraceRow key={step.callId} step={step} index={i} />
+            {rows.map((row, i) => (
+              <TraceRow key={row.step.callId} {...row} index={i} />
             ))}
           </motion.ol>
         )}
@@ -98,10 +94,37 @@ export function ToolTrace({ tools: all, running }: { tools: ClientToolTrace[]; r
   );
 }
 
-function TraceRow({ step, index }: { step: ClientToolTrace; index: number }) {
-  const { t } = useI18n();
+type StepKind = "running" | "waiting" | "done" | "failed";
+
+interface Row {
+  step: ClientToolTrace;
+  kind: StepKind;
+  label: string;
+  detail: string;
+  /** How many identical steps this row stands for. */
+  count: number;
+  durationMs: number | undefined;
+}
+
+/** Steps that read the same ("Finance" four times) are one row with its count (ADR-148). */
+function groupSteps(t: Dictionary, steps: ClientToolTrace[]): Row[] {
+  const rows = new Map<string, Row>();
+  for (const step of steps) {
+    const { kind, label, detail } = describeStep(t, step);
+    const key = [kind, label, detail, step.parentId ?? ""].join("|");
+    const row = rows.get(key);
+    if (!row) rows.set(key, { step, kind, label, detail, count: 1, durationMs: step.durationMs });
+    else {
+      row.count += 1;
+      if (step.durationMs !== undefined) row.durationMs = (row.durationMs ?? 0) + step.durationMs;
+    }
+  }
+  return [...rows.values()];
+}
+
+function describeStep(t: Dictionary, step: ClientToolTrace) {
   const o = step.outcome;
-  const kind = !o
+  const kind: StepKind = !o
     ? "running"
     : o.status === "approval_required"
       ? "waiting"
@@ -133,6 +156,24 @@ function TraceRow({ step, index }: { step: ClientToolTrace; index: number }) {
   else if (o.display?.kind === "availability")
     detail = `${t.calendar.free} · ${o.display.free.length}`;
 
+  const label =
+    o?.status === "failed" && o.error.code === "CAPABILITY_UNAVAILABLE"
+      ? (o.error.recovery === "configure"
+          ? t.chat.activity.misconfigured
+          : t.chat.activity.unavailable)(activityLabel(t, step.name, false))
+      : activityLabel(t, step.name, !o);
+  return { kind, label, detail };
+}
+
+function TraceRow({
+  step,
+  kind,
+  label,
+  detail,
+  count,
+  durationMs,
+  index,
+}: Row & { index: number }) {
   return (
     <motion.li
       initial={{ opacity: 0, y: 4 }}
@@ -172,17 +213,14 @@ function TraceRow({ step, index }: { step: ClientToolTrace; index: number }) {
         </AnimatePresence>
       </span>
       <span className={cn("truncate text-[13px] text-fg", step.parentId && "pl-4 text-muted")}>
-        {o?.status === "failed" && o.error.code === "CAPABILITY_UNAVAILABLE"
-          ? (o.error.recovery === "configure"
-              ? t.chat.activity.misconfigured
-              : t.chat.activity.unavailable)(activityLabel(t, step.name, false))
-          : activityLabel(t, step.name, !o)}
+        {label}
+        {count > 1 && <span className="ml-1.5 font-mono text-[11.5px] text-muted">×{count}</span>}
       </span>
       <span className={cn("truncate", kind === "waiting" ? "text-approval-text" : "text-muted")}>
         {detail}
       </span>
       <span className="text-right font-mono text-[11.5px] text-faint">
-        {kind === "waiting" ? "—" : formatSeconds(step.durationMs)}
+        {kind === "waiting" ? "—" : formatSeconds(durationMs)}
       </span>
     </motion.li>
   );
