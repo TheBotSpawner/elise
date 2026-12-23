@@ -345,10 +345,11 @@ export function ChatSurface({
     () => ({
       onApprovalResolved: approvalResolved,
       onApprovalPhase: trackApproval,
+      onReply: (text: string) => void send(text),
       onShowSurface: (ids: string[], messageId: string | null, callId: string) =>
         void showFromThread(ids, messageId, callId),
     }),
-    [approvalResolved, trackApproval, showFromThread],
+    [approvalResolved, trackApproval, showFromThread, send],
   );
 
   // One Orb: the Canvas owns it now (hero, centre or dock), so the nav keeps its brand dot.

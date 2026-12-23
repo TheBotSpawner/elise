@@ -1128,7 +1128,7 @@ Las preguntas deben ser:
 
 - breves;
 - contextuales;
-- presentadas preferentemente como choices cuando existan opciones claras.
+- presentadas preferentemente como choices cuando existan opciones claras (botones bajo la pregunta en la transcripción, ADR-148).
 
 No preguntar por detalles que ELISE pueda resolver con seguridad.
 

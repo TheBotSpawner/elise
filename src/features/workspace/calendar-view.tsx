@@ -241,7 +241,7 @@ function Toolbar({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {/* Never squeezed below its own width: the controls wrap to the next line instead. */}
-      <p className="min-w-[min(100%,max-content)] flex-1 truncate text-[15px] font-medium capitalize first-letter:uppercase">
+      <p className="max-w-full flex-auto shrink-0 text-[15px] font-medium first-letter:uppercase">
         {title}
       </p>
       {onChange && (
@@ -506,14 +506,24 @@ function TimeGrid({
                   <span className="flex min-w-0 items-center gap-1">
                     <span
                       aria-hidden
-                      className={cn("size-1.5 shrink-0 rounded-full", mark(b.item))}
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        days.length > 1 && "hidden @3xl:block",
+                        mark(b.item),
+                      )}
                     />
                     <span className="truncate font-medium">
                       {b.item.busy ? t.calendar.busy : b.item.title}
                     </span>
                   </span>
                   {b.to - b.from >= 45 && (
-                    <span className="truncate font-mono text-[10px] text-muted">
+                    // Seven narrow columns: the room goes to the title; the grid says the time.
+                    <span
+                      className={cn(
+                        "truncate font-mono text-[10px] text-muted",
+                        days.length > 1 && "hidden @3xl:block",
+                      )}
+                    >
                       {hm(b.from)}–{hm(b.to)}
                     </span>
                   )}
@@ -656,8 +666,9 @@ function MonthGrid({
               >
                 {f.dayNum(d)}
               </button>
-              {compact && day.length > 0 && (
-                <span aria-hidden className="flex gap-0.5 px-1">
+              {/* A narrow card has no room for words: dots, and the day opens with a tap. */}
+              {day.length > 0 && (
+                <span aria-hidden className={cn("flex gap-0.5 px-1", !compact && "@md:hidden")}>
                   {day.slice(0, 3).map((e) => (
                     <span key={e.id} className={cn("size-1.5 rounded-full", mark(e))} />
                   ))}
@@ -674,7 +685,7 @@ function MonthGrid({
                     aria-label={label(e)}
                     title={label(e)}
                     className={cn(
-                      "flex min-w-0 items-center gap-1 rounded px-1 text-left text-[11.5px] leading-[18px] hover:bg-active",
+                      "hidden min-w-0 items-center gap-1 rounded px-1 text-left text-[11.5px] leading-[18px] hover:bg-active @md:flex",
                       allDay && "bg-accent-soft text-accent-text",
                     )}
                   >
@@ -682,7 +693,7 @@ function MonthGrid({
                       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", mark(e))} />
                     )}
                     {!allDay && span.first === d && (
-                      <span className="shrink-0 font-mono text-[10px] text-muted">
+                      <span className="hidden shrink-0 font-mono text-[10px] text-muted @3xl:inline">
                         {hm(span.startMin)}
                       </span>
                     )}
@@ -694,7 +705,7 @@ function MonthGrid({
                 <button
                   type="button"
                   onClick={() => onDay(d)}
-                  className="self-start px-1 text-[11px] text-accent-text hover:underline"
+                  className="hidden self-start px-1 text-[11px] text-accent-text hover:underline @md:block"
                 >
                   {t.calendar.more(rest)}
                 </button>
@@ -738,7 +749,7 @@ function YearGrid({
     (_, i) => `${year}-${String(i + 1).padStart(2, "0")}-01`,
   );
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-4 @sm:grid-cols-3 @lg:grid-cols-4">
       {months.map((m) => {
         const days = monthWeeks(m).flat();
         const count = days
@@ -819,7 +830,7 @@ function Agenda({
                   type="button"
                   onClick={() => onOpen(e)}
                   aria-label={label(e)}
-                  className="grid w-full grid-cols-[96px_minmax(0,1fr)_auto] items-baseline gap-3 rounded-lg px-1 py-1.5 text-left text-[14px] hover:bg-active"
+                  className="grid w-full grid-cols-[96px_minmax(0,1fr)_auto] items-baseline gap-x-3 rounded-lg px-1 py-1.5 text-left text-[14px] hover:bg-active @max-md:grid-cols-[96px_minmax(0,1fr)]"
                 >
                   <span className="font-mono text-[12px] text-muted">
                     {e.allDay
@@ -840,7 +851,9 @@ function Agenda({
                     )}
                   </span>
                   {multi ? (
-                    <span className="truncate text-[12px] text-faint">{e.calendarName}</span>
+                    <span className="truncate text-[12px] text-faint @max-md:col-start-2">
+                      {e.calendarName}
+                    </span>
                   ) : (
                     <span />
                   )}

@@ -402,6 +402,9 @@ export function toolNotes(traces: readonly ToolTrace[]): string[] {
 }
 
 function baseNote(name: string, outcome: ToolCallOutcome): string {
+  // "La segunda" next turn needs to know what was offered (ADR-148).
+  if (outcome.status === "succeeded" && outcome.display?.kind === "choices")
+    return `${name} ✓ offered: ${outcome.display.options.map((o) => `"${o.label}"`).join(", ")}`;
   if (outcome.status === "succeeded" && outcome.display?.kind === "task") {
     return `${name} ✓ ${outcome.display.change} "${outcome.display.task.title}" (id ${outcome.display.task.id})`;
   }

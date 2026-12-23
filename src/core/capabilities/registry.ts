@@ -579,6 +579,8 @@ const CAPABILITIES: Record<CapabilityKey, CapabilityDefinition> = {
       present: READ,
       // A goal's progress bar (ADR-126): presentation only.
       progress: READ,
+      // Tappable answers to ELISE's own question (ADR-148): choosing one is a normal user turn.
+      ask: READ,
       // Charts planned from sourced evidence (ADR-027).
       visualize: READ,
       timeline: READ,

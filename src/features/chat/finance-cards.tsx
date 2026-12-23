@@ -196,7 +196,7 @@ export function TransactionLine({ t: tx }: { t: FinanceTransaction }) {
         <span className="block truncate">
           {tx.counterparty || tx.description || tx.category || "—"}
         </span>
-        <span className="block truncate text-[12px] text-faint">
+        <span className="block text-[12px] [overflow-wrap:anywhere] text-faint">
           {[tx.category, tx.account ?? tx.paymentMethod, tx.provenance.source]
             .filter(Boolean)
             .join(" · ")}

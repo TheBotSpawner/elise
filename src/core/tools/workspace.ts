@@ -1028,6 +1028,61 @@ export const progressTool: ToolDefinition = {
   },
 };
 
+// ── ui.ask (ADR-148) ─────────────────────────────────────────────────────────
+
+const askInput = z
+  .object({
+    question: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .describe("The same question your reply asks, in the user's language."),
+    options: z
+      .array(
+        z
+          .object({
+            label: z
+              .string()
+              .trim()
+              .min(1)
+              .max(80)
+              .describe(
+                'Sent as the user\'s reply when tapped, so it must stand on its own: "Sí, usá el 17 de noviembre", never just "Opción 1".',
+              ),
+            detail: z.string().trim().min(1).max(120).optional(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(4),
+  })
+  .strict()
+  .refine((q) => new Set(q.options.map((o) => o.label.toLowerCase())).size === q.options.length, {
+    message: "Each option needs a different label",
+  });
+
+export const askTool: ToolDefinition = {
+  name: "ui.ask",
+  capability: "workspace",
+  operation: "ask",
+  description:
+    "Buttons with the likely answers to a question you are asking the user (yes/no, which account, which date, which of the matches). Call it in the SAME response as the reply that asks, whenever the answer is one of two to four clear options. The user can still type something else. It runs nothing and approves nothing: a tapped option arrives as the user's next message. Never for an action ELISE already asks approval for, and not when the answer is open-ended.",
+  input: askInput,
+  async describe() {
+    return { summary: "Offer answers" };
+  },
+  async run(raw) {
+    const q = askInput.parse(raw);
+    return {
+      output: { question: q.question, options: q.options.map((o) => o.label) },
+      display: { kind: "choices", question: q.question, options: q.options },
+    };
+  },
+  // Called with no words: the question itself is the reply, with no extra model call.
+  confirm: (output) => (output as { question: string }).question,
+};
+
 export const WORKSPACE_TOOLS = [
   listSurfacesTool,
   answerTool,
@@ -1042,4 +1097,5 @@ export const WORKSPACE_TOOLS = [
   updateTool,
   clearTool,
   progressTool,
+  askTool,
 ];
