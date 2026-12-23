@@ -52,7 +52,9 @@ export function ApprovalCard({
   const { t } = useI18n();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [resolved, setResolved] = useState<"approved" | "rejected" | null>(initialResolution);
+  const [decided, setDecided] = useState<"approved" | "rejected" | null>(null);
+  // Decided here, or in its other copy (the Canvas and the transcript both show it).
+  const resolved = decided ?? initialResolution;
   /** Approved, but the action failed: nothing left to approve, only why it failed. */
   const [failed, setFailed] = useState(false);
   const approveRef = useRef<HTMLButtonElement>(null);
@@ -83,7 +85,7 @@ export function ApprovalCard({
         return;
       }
       if (decision === "approved") onPhase?.("success");
-      setResolved(decision);
+      setDecided(decision);
       onResolved?.(approvalId, decision, result.display);
     });
   }

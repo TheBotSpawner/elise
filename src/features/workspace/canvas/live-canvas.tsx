@@ -177,9 +177,16 @@ export function LiveCanvas(props: LiveCanvasProps) {
       ) : shelf.length ? (
         <Shelf surfaces={shelf} onOpen={(s) => handlers.onFocus(s)} />
       ) : !running && steps.length > 1 && canvasActive ? (
-        <p className="flex items-center gap-1.5 font-mono text-[11px] tracking-[0.06em] text-muted">
+        // Its own background: it floats over the widgets. Four reads of Finance are one source.
+        <p className="flex h-7 items-center gap-1.5 rounded-full border border-border bg-[var(--menu-bg)] px-3 font-mono text-[11px] tracking-[0.06em] text-muted backdrop-blur">
           <CheckIcon />
-          {t.canvas.ready(steps.filter((s) => s.outcome?.status === "succeeded").length)}
+          {t.canvas.ready(
+            new Set(
+              steps
+                .filter((s) => s.outcome?.status === "succeeded")
+                .map((s) => activityLabel(t, s.name, false)),
+            ).size,
+          )}
         </p>
       ) : null}
     </div>

@@ -3823,7 +3823,6 @@ export const en = {
         other: "Source",
       },
     },
-    shown: "In the workspace",
     prompts: {
       summarize: (title: string) => `Summarize “${title}”.`,
       draftReply: (title: string) => `Draft a reply to “${title}”.`,
@@ -3976,7 +3975,6 @@ export const en = {
     noDetail: "Nothing more to show here.",
     resume: "Continue:",
     resumeLabel: "Workspace",
-    approvalPending: "Waiting for your approval",
     web: {
       read: "read",
       snippet: "search summary",

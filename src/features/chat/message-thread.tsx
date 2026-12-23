@@ -29,6 +29,8 @@ export interface ThreadHandlers {
     display?: ToolDisplay,
   ) => void;
   onApprovalPhase: (phase: ApprovalPhase) => void;
+  /** An answer tapped under ELISE's question (ADR-148): sent as the user's own message. */
+  onReply?: (text: string) => void;
   /** A result shown in the Live Workspace: bring it (back) into view. */
   onShowSurface?: (surfaceIds: string[], messageId: string | null, callId: string) => void;
 }
@@ -93,6 +95,7 @@ export function MessageThread({
             ) : (
               <AssistantMessage
                 message={m}
+                last={i === messages.length - 1}
                 time={time.format(at)}
                 timezone={timezone}
                 handlers={handlers}
@@ -141,11 +144,14 @@ function UserMessage({
 
 function AssistantMessage({
   message,
+  last,
   time,
   timezone,
   handlers,
 }: {
   message: ChatMessage;
+  /** Nothing was said after it: its question can still be answered. */
+  last: boolean;
   time: string;
   timezone: string;
   handlers: ThreadHandlers;
@@ -196,6 +202,10 @@ function AssistantMessage({
           </div>
         )}
 
+        {last && !running && handlers.onReply && (
+          <Choices tools={message.tools} onReply={handlers.onReply} />
+        )}
+
         <ToolTrace tools={message.tools} running={running} />
 
         <SurfaceChips message={message} handlers={handlers} />
@@ -215,8 +225,9 @@ function AssistantMessage({
           )
             return null;
           // Shown in the Live Workspace (a chip above), or a step inside an orchestration.
-          if (!o || tool.parentId || (tool.surfaceIds?.length && handlers.onShowSurface))
-            return null;
+          // An approval always keeps its buttons here too (ADR-148).
+          const onCanvas = Boolean(tool.surfaceIds?.length && handlers.onShowSurface);
+          if (!o || tool.parentId || (onCanvas && o.status !== "approval_required")) return null;
           if (o.status === "approval_required") {
             return (
               <div key={tool.callId} className="flex flex-col gap-3 md:gap-3.5">
@@ -227,18 +238,19 @@ function AssistantMessage({
                   tool={tool.name}
                   preview={o.preview}
                   timezone={timezone}
-                  autoFocus={running}
+                  // On the Canvas, the focus goes to that copy.
+                  autoFocus={running && !onCanvas}
                   initialResolution={tool.resolution?.decision ?? null}
                   onResolved={handlers.onApprovalResolved}
                   onPhase={handlers.onApprovalPhase}
                 />
-                {tool.resolution?.display && (
+                {!onCanvas && tool.resolution?.display && (
                   <DisplayCard display={tool.resolution.display} timezone={timezone} animate />
                 )}
               </div>
             );
           }
-          if (o.status === "succeeded" && o.display) {
+          if (o.status === "succeeded" && o.display && o.display.kind !== "choices") {
             return (
               <DisplayCard
                 key={tool.callId}
@@ -286,7 +298,31 @@ export function evidenceSources(tools: ShownTool[]) {
   return { docs: [...docs], other };
 }
 
-/** Results presented as Surfaces: one quiet chip each, which brings the Surface into view. */
+/** The likely answers to ELISE's question (ADR-148). Writing something else always works. */
+function Choices({ tools, onReply }: { tools: ShownTool[]; onReply: (text: string) => void }) {
+  const o = tools.findLast(
+    (x) => x.outcome?.status === "succeeded" && x.outcome.display?.kind === "choices",
+  )?.outcome;
+  const asked = o?.status === "succeeded" && o.display?.kind === "choices" ? o.display : null;
+  if (!asked) return null;
+  return (
+    <div role="group" aria-label={asked.question} className="flex flex-col gap-1.5">
+      {asked.options.map((option) => (
+        <button
+          key={option.label}
+          type="button"
+          onClick={() => onReply(option.label)}
+          className="flex min-h-11 flex-col justify-center rounded-[14px] border border-border-strong px-4 py-2 text-left text-[14px] text-fg transition-colors hover:border-accent-line hover:bg-accent-soft"
+        >
+          {option.label}
+          {option.detail && <span className="text-[12.5px] text-muted">{option.detail}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Results presented as Surfaces: one quiet chip per source, which brings its latest into view. */
 function SurfaceChips({ message, handlers }: { message: ChatMessage; handlers: ThreadHandlers }) {
   const { t } = useI18n();
   // One chip per Surface: several writes into the same one (a saved plan's events) are one result.
@@ -294,6 +330,8 @@ function SurfaceChips({ message, handlers }: { message: ChatMessage; handlers: T
   const shown = message.tools.filter((tool) => {
     const id = tool.surfaceIds?.[0];
     if (!id || !tool.outcome || seen.has(id)) return false;
+    // A pending approval is its own card below.
+    if (tool.outcome.status === "approval_required" && !tool.resolution) return false;
     seen.add(id);
     return true;
   });
@@ -303,6 +341,12 @@ function SurfaceChips({ message, handlers }: { message: ChatMessage; handlers: T
     handlers.onShowSurface?.(tool.surfaceIds ?? [], storedId, tool.callId);
   const evidence = shown.filter((tool) => EVIDENCE_TOOL.test(tool.name));
   const { docs, other } = evidenceSources(evidence);
+  // Three reads of Finance are one way back to Finance (ADR-148).
+  const latest = new Map(
+    shown
+      .filter((tool) => !evidence.includes(tool))
+      .map((tool) => [activityLabel(t, tool.name, false), tool]),
+  );
   const chip =
     "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] transition-colors";
   return (
@@ -352,29 +396,19 @@ function SurfaceChips({ message, handlers }: { message: ChatMessage; handlers: T
           </details>
         </li>
       )}
-      {shown
-        .filter((tool) => !evidence.includes(tool))
-        .map((tool) => {
-          const waiting = tool.outcome?.status === "approval_required" && !tool.resolution;
-          return (
-            <li key={tool.callId}>
-              <button
-                type="button"
-                onClick={() => show(tool)}
-                className={cn(
-                  chip,
-                  waiting
-                    ? "border-approval-line text-approval-text"
-                    : "border-border text-muted hover:border-accent-line hover:text-fg",
-                )}
-              >
-                {waiting ? t.workspace.approvalPending : activityLabel(t, tool.name, false)}
-                <span className="text-faint">· {t.workspace.shown}</span>
-                <ArrowUpRight className="size-3.5" aria-hidden />
-              </button>
-            </li>
-          );
-        })}
+      {[...latest].map(([label, tool]) => (
+        <li key={label}>
+          <button
+            type="button"
+            onClick={() => show(tool)}
+            title={t.workspace.focus}
+            className={cn(chip, "border-border text-muted hover:border-accent-line hover:text-fg")}
+          >
+            {label}
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </button>
+        </li>
+      ))}
     </ul>
   );
 }
