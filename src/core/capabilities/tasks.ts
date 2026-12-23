@@ -87,6 +87,15 @@ export const TASK_CAPABILITIES: Record<string, TaskCapabilities> = {
     dueTime: false,
     statuses: ["pending", "completed"],
   },
+  // ADR-148: Todoist keeps its own priority (p1 = high); labels stay ELISE's layer.
+  todoist: {
+    priority: "provider",
+    labels: "elise",
+    subtasks: true,
+    moveBetweenLists: true,
+    dueTime: false,
+    statuses: ["pending", "completed"],
+  },
 };
 
 /** Unknown providers get the most conservative set. */

@@ -79,6 +79,15 @@ export const PROVIDERS: readonly ProviderDefinition[] = [
     status: "available",
     sourceOfTruth: "external",
   },
+  // Todoist (ADR-148): Tasks, one account per workspace.
+  {
+    key: "todoist",
+    authType: "oauth2",
+    supportsMultipleAccounts: false,
+    capabilities: ["tasks"],
+    status: "available",
+    sourceOfTruth: "external",
+  },
   {
     key: "web_search",
     authType: "api_key",

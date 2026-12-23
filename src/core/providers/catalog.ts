@@ -71,6 +71,16 @@ export const PROVIDER_CATALOG: readonly ProviderCatalogEntry[] = [
     multiAccount: true,
     availability: "live",
   },
+  // ADR-148: Todoist projects, tasks and sub-tasks, inside ELISE's Tasks.
+  {
+    id: "todoist",
+    name: "Todoist",
+    category: "productivity",
+    capabilities: ["tasks"],
+    keywords: ["tareas", "tasks", "to do", "pendientes", "proyectos", "projects"],
+    multiAccount: false,
+    availability: "live",
+  },
   {
     id: "spotify",
     name: "Spotify",

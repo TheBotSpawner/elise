@@ -20,7 +20,13 @@ import {
   NotionConnectionCard,
   selectableFor,
 } from "./accounts";
-import { connectNotion, connectSpotify, enableYouTubeAction, setDefaultAction } from "./actions";
+import {
+  connectNotion,
+  connectSpotify,
+  connectTodoist,
+  enableYouTubeAction,
+  setDefaultAction,
+} from "./actions";
 import { ProviderIcon } from "./provider-icon";
 import { ConnectSlackAction, SlackConnectionCard } from "./slack";
 
@@ -138,9 +144,19 @@ export function ProviderDetail({
                   detail={
                     providerId === "youtube"
                       ? t.connections.youtubeCapabilities
-                      : t.connections.musicCapabilities
+                      : providerId === "todoist"
+                        ? t.connections.todoistCapabilities
+                        : t.connections.musicCapabilities
                   }
-                  reconnect={providerId === "spotify" && configured ? connectSpotify : null}
+                  reconnect={
+                    !configured
+                      ? null
+                      : providerId === "spotify"
+                        ? connectSpotify
+                        : providerId === "todoist"
+                          ? connectTodoist
+                          : null
+                  }
                 />
               ),
             )}
@@ -189,6 +205,12 @@ function ConnectAction({
     case "spotify":
       return (
         <form action={connectSpotify}>
+          <Button type="submit">{label}</Button>
+        </form>
+      );
+    case "todoist":
+      return (
+        <form action={connectTodoist}>
           <Button type="submit">{label}</Button>
         </form>
       );

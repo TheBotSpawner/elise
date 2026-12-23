@@ -57,6 +57,7 @@ const PROVIDER_NAMES: Record<ProviderKey, string[]> = {
   deezer: ["deezer"],
   slack: ["slack"],
   tuya: ["smart life", "tuya", "tuya smart"],
+  todoist: ["todoist"],
 };
 
 /**

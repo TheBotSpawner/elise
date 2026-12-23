@@ -17,6 +17,7 @@ import {
   startNotionConnection,
   startSlackConnection,
   startSpotifyConnection,
+  startTodoistConnection,
   enableYouTubeMusic,
 } from "@/application/connections-service";
 import { toAppError, toPublicError, type PublicError } from "@/core/errors";
@@ -193,6 +194,19 @@ export async function connectSpotify(form?: FormData): Promise<void> {
   let url: string;
   try {
     url = await startSpotifyConnection(auth, await origin(), returnPath);
+  } catch (error) {
+    redirect(`${returnPath}?error=${toPublicError(error).code}`);
+  }
+  redirect(url);
+}
+
+/** Starts Todoist's consent (ADR-148). */
+export async function connectTodoist(form?: FormData): Promise<void> {
+  const auth = await requireAuthContext();
+  const returnPath = safeReturnPath(form?.get("returnTo"));
+  let url: string;
+  try {
+    url = await startTodoistConnection(auth, await origin(), returnPath);
   } catch (error) {
     redirect(`${returnPath}?error=${toPublicError(error).code}`);
   }

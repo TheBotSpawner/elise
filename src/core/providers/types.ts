@@ -10,7 +10,8 @@ export type ProviderKey =
   | "youtube"
   | "deezer"
   | "slack"
-  | "tuya";
+  | "tuya"
+  | "todoist";
 
 export interface ProviderDefinition {
   key: ProviderKey;
