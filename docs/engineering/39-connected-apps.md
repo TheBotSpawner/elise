@@ -135,6 +135,8 @@ Fuentes consultadas el 2026-12-07:
 
 **Que el endpoint esté publicado no lo lista en ningún directorio.** La conexión privada y la publicación pública son pasos distintos, y la publicación no está hecha.
 
+**Plugin con bienvenida (ADR-150):** `plugins/elise` empaqueta este MCP con un recorrido de inicio para las dos plataformas. Cómo instalarlo está en su `README.md`.
+
 **Incompatibilidades y riesgos conocidos:**
 
 - El `client_id` de Claude por CIMD no aparece en la documentación. El allowlist por host (`claude.ai`, `claude.com`) lo cubre, pero hay que verificarlo en la primera conexión real.

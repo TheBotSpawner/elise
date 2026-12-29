@@ -1,0 +1,7 @@
+{
+  "name": "elise",
+  "displayName": "ELISE",
+  "version": "1.0.0",
+  "description": "Use ELISE from Claude: your tasks, lists, notes, habits, goals, finance records and food diary, with a short guided start.",
+  "author": { "name": "ELISE" }
+}
