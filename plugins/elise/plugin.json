@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "elise",
+  "version": "1.0.1",
+  "description": "Usá ELISE desde ChatGPT: tus tareas, listas, notas, hábitos, objetivos, registros de finanzas y diario de comidas, con un recorrido de bienvenida.",
+  "author": { "name": "ELISE" },
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/primeros-pasos/SKILL.md",
+      "interface": {
+        "displayName": "ELISE",
+        "shortDescription": "Tu asistente personal",
+        "longDescription": "Consultá y actualizá tus tareas, listas, notas, hábitos, objetivos, registros de finanzas y diario de comidas de ELISE. Archivar o borrar siempre espera tu aprobación en ELISE.",
+        "developerName": "ELISE",
+        "category": "Productivity",
+        "defaultPrompt": [
+          "Mostrame qué puedo hacer con ELISE.",
+          "¿Qué tareas tengo para hoy?",
+          "¿Cómo vengo con mis hábitos esta semana?"
+        ]
+      }
+    }
+  }
+}
