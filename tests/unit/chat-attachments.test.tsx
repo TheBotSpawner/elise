@@ -242,6 +242,26 @@ describe("chips", () => {
   });
 });
 
+describe("a turn cut by the server (ADR-151)", () => {
+  it("ends in an error to retry, never in a blank reply", async () => {
+    const line = (e: object) => `${JSON.stringify(e)}\n`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(line({ type: "status", state: "thinking" }))),
+    );
+    const { result } = renderHook(() =>
+      useEliseChat({ attachments: createDraftStore(fakeTransport().transport) }),
+    );
+    await act(async () => void (await result.current.send("Seguí")));
+    expect(result.current.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      streaming: false,
+      error: { code: "TIMEOUT" },
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("a turn with draft attachments", () => {
   const sentBody = (mock: { mock: { calls: unknown[][] } }, i: number) =>
     JSON.parse(String((mock.mock.calls[i]![1] as RequestInit).body)) as Record<string, unknown>;
@@ -299,26 +319,6 @@ describe("a turn with draft attachments", () => {
     await act(async () => void (await result.current.send("Resumime esto")));
     expect(store.get().items).toMatchObject([{ name: "a.pdf", status: "ready" }]);
     expect(result.current.failedDraft?.text).toBe("Resumime esto");
-    vi.unstubAllGlobals();
-  });
-});
-
-describe("a turn cut by the server (ADR-151)", () => {
-  it("ends in an error to retry, never in a blank reply", async () => {
-    const line = (e: object) => `${JSON.stringify(e)}\n`;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(line({ type: "status", state: "thinking" }))),
-    );
-    const { result } = renderHook(() =>
-      useEliseChat({ attachments: createDraftStore(fakeTransport().transport) }),
-    );
-    await act(async () => void (await result.current.send("Seguí")));
-    expect(result.current.messages.at(-1)).toMatchObject({
-      role: "assistant",
-      streaming: false,
-      error: { code: "TIMEOUT" },
-    });
     vi.unstubAllGlobals();
   });
 });
