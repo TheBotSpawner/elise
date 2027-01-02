@@ -22,12 +22,15 @@ import {
   type EventTime,
 } from "../capabilities/calendar";
 import { fold } from "../capabilities/music-match";
-import { AppError } from "../errors";
+import { AppError, toPublicError } from "../errors";
+import { planDay, type DayPlan } from "../planning/day-plan";
+import { destinationField } from "../providers/destination";
 import { parseExternalRef } from "../providers/refs";
 import { toRRule } from "../tasks/recurrence";
 import { sameTitle } from "../text";
-import { toLocalDateTime, zonedDateTimeToUtc } from "../time";
+import { addDays, toLocalDateTime, zonedDateTimeToUtc } from "../time";
 import { pickOne } from "./native-common";
+import { displayOf, invoke } from "./orchestration";
 
 function provider(env: ToolRunEnv) {
   return env.providers.get("calendar", env.binding);
@@ -505,6 +508,151 @@ export const createEventTool: ToolDefinition = {
   },
 };
 
+const savePlanInput = z
+  .object({
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .describe("The plan's day (YYYY-MM-DD). Omit for the only plan on screen."),
+    calendar: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe("The calendar's name, only when the user says which one."),
+    destination: destinationField,
+  })
+  .strict();
+
+/** The plan the user is looking at: it is saved as shown, never as the model retells it. */
+function shownPlan(env: ToolRunEnv, date: string | undefined): DayPlan {
+  const plans = (env.ctx.workspace?.state().surfaces ?? [])
+    .filter((s) => s.type === "day_plan")
+    .map((s) => s.payload as DayPlan)
+    .filter((p) => !date || p.date === date);
+  if (!plans.length)
+    throw new AppError(
+      "NOT_FOUND",
+      "There is no plan on screen for that day. Show it with planning.proposeDay (the whole day), then call calendar.savePlan again.",
+      { recovery: "review" },
+    );
+  if (plans.length > 1)
+    throw new AppError(
+      "VALIDATION_ERROR",
+      `Several plans are on screen (${plans.map((p) => p.date).join(", ")}): pass the date of the one the user means.`,
+      { recovery: "review" },
+    );
+  return plans[0]!;
+}
+
+interface SavePlanOutput {
+  date: string;
+  saved: { event: string; title: string; time: string }[];
+  alreadyInCalendar: number;
+  notSaved: { title: string; time: string; error: string }[];
+  instructions?: string;
+}
+
+/**
+ * The day's plan, accepted (ADR-150): every block still proposed becomes an event in ONE call.
+ * One event per call used up a turn's steps halfway through a normal day.
+ */
+export const savePlanTool: ToolDefinition<z.infer<typeof savePlanInput>, SavePlanOutput> = {
+  name: "calendar.savePlan",
+  capability: "calendar",
+  operation: "savePlan",
+  description:
+    'Put the day plan on screen in the user\'s calendar, whole, in one call: "subilo", "subilo al calendario", "guardalo", "agendalo", or their go-ahead to the plan ("bien, adelante", "dale"). It saves the blocks exactly as shown and skips the ones already there, so calling it again only adds what is missing. Never use calendar.createEvent for a plan\'s blocks.',
+  input: savePlanInput,
+  async describe(input, env) {
+    const plan = shownPlan(env, input.date);
+    const count = plan.blocks.filter((b) => b.state === "proposed").length;
+    return { summary: `Save the plan for ${plan.date} (${count} blocks) · ${env.binding.label}` };
+  },
+  async run(input, env) {
+    const plan = shownPlan(env, input.date);
+    const { date, timezone } = plan;
+    const time = (b: { start: string; end: string }) => `${b.start}–${b.end}`;
+    const own = plan.blocks.filter((b) => b.origin !== "calendar");
+    const proposed = own.filter((b) => b.state === "proposed");
+    // What the calendars hold right now: without it, a second save could stack copies.
+    const read = await invoke(env, "calendar.listEvents", {
+      from: date,
+      to: addDays(date, 1),
+      limit: 250,
+    });
+    const events = displayOf(read, "event_list")?.events;
+    if (!events)
+      throw read.status === "failed"
+        ? new AppError(read.error.code, read.error.message, { recovery: read.error.recovery })
+        : new AppError("PROVIDER_UNAVAILABLE", "The calendar couldn't be read: nothing was saved");
+    const checked = planDay({ date, timezone, blocks: proposed, events });
+    if (proposed.length && !checked.ok)
+      throw new AppError("VALIDATION_ERROR", checked.reason, { recovery: "review" });
+    const missing = checked.ok
+      ? checked.plan.blocks.filter((b) => b.origin !== "calendar" && b.state === "proposed")
+      : [];
+
+    const cal = provider(env);
+    const calendarId = missing.length ? await resolveCalendar(cal, input.calendar) : undefined;
+    const saved: SavePlanOutput["saved"] = [];
+    const notSaved: SavePlanOutput["notSaved"] = [];
+    let problem: unknown = null;
+    for (const b of missing) {
+      try {
+        const event = await cal.createEvent(
+          {
+            title: b.label,
+            start: { kind: "dateTime", local: `${date}T${b.start}` },
+            end: {
+              kind: "dateTime",
+              local: b.end === "24:00" ? `${addDays(date, 1)}T00:00` : `${date}T${b.end}`,
+            },
+            timezone,
+            calendarId,
+            attendees: [],
+            description: b.notes ?? undefined,
+          },
+          { idempotencyKey: env.actionId ? `${env.actionId}:${b.id}` : null },
+        );
+        saved.push({ event: event.id, title: event.title, time: time(b) });
+      } catch (error) {
+        // One block that fails never stops the rest; the reply names it.
+        problem ??= error;
+        notSaved.push({ title: b.label, time: time(b), error: toPublicError(error).code });
+      }
+    }
+    if (problem && !saved.length) throw problem;
+    return {
+      output: {
+        date,
+        saved,
+        alreadyInCalendar: own.length - missing.length,
+        notSaved,
+        ...(notSaved.length
+          ? {
+              instructions:
+                "Say which blocks were saved and name the ones that weren't. Offer to try those again: calendar.savePlan adds only what is missing.",
+            }
+          : {}),
+      },
+    };
+  },
+  confirm(output, locale) {
+    if (output.notSaved.length) return null;
+    const n = output.saved.length;
+    if (locale === "en")
+      return n
+        ? `Done: I added ${n} ${n === 1 ? "block" : "blocks"} to your calendar. The whole plan is there.`
+        : "The whole plan was already in your calendar.";
+    return n
+      ? `Listo, subí ${n} ${n === 1 ? "bloque" : "bloques"} al calendario. Ya está el plan completo.`
+      : "El plan ya estaba completo en el calendario.";
+  },
+};
+
 export const updateEventTool: ToolDefinition = {
   name: "calendar.updateEvent",
   capability: "calendar",
@@ -588,6 +736,7 @@ export const CALENDAR_TOOLS = [
   listEventsTool,
   findAvailabilityTool,
   createEventTool,
+  savePlanTool,
   updateEventTool,
   deleteEventTool,
 ];

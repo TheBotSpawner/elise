@@ -279,6 +279,83 @@ export function blocksFromText(text: string): DayPlanBlockInput[] {
   return out.length >= 3 ? out : [];
 }
 
+// ── The go-ahead ─────────────────────────────────────────────────────────────
+
+const SAVE_VERB = "(?:subi|sube|guarda|agenda|carga)r?";
+const PUT_VERB = "(?:pasa|mete|pone|pon|agrega|anota)r?";
+const IT = "(?:me|nos)?(?:lo|la|los|las)";
+const THE_PLAN = "(?:plan|planificacion|bloques|blocks)";
+const CALENDAR = /\b(?:calendario|calendar|agenda)\b/;
+/** "subilo", "guardalo": saving by itself; nothing else could be meant with a plan on screen. */
+const SAVE_IT = new RegExp(`\\b${SAVE_VERB}${IT}\\b|\\bsave it\\b`);
+/** "pasalo", "ponelo", "add it": saving only when they name the calendar. */
+const PUT_IT = new RegExp(`\\b${PUT_VERB}${IT}\\b|\\b(?:add|put) (?:it|them)\\b`);
+/** "guardá en mi calendario el plan del viernes"; "agregá una pausa al plan" is a change. */
+const SAVE_PLAN = new RegExp(`\\b(?:${SAVE_VERB}|save)\\b(?: \\S+){0,4} ${THE_PLAN}\\b`);
+const PUT_PLAN = new RegExp(
+  `\\b(?:${PUT_VERB}|add|put) (?:todo )?(?:el|la|los|the|my) ${THE_PLAN}\\b`,
+);
+const NEGATED = /\b(?:no|todavia|aun|antes|don t|not|yet|before)\b/;
+/** A change comes with it ("subilo pero sacá la pausa"): the words decide, not this shortcut. */
+const WITH_CHANGE =
+  /\b(?:pero|salvo|excepto|menos|sin|but|except|without|cambi\w*|corr[ei]\w*|mov[ei]\w*|saca\w*)\b/;
+
+const YES = new Set(
+  "si dale adelante hacelo hacele segui continua confirmo confirmado vamos va perfecto bien listo genial ok okay okey joya buenisimo excelente barbaro yes sure go ahead perfect great".split(
+    " ",
+  ),
+);
+const FILLER = new Set(
+  "me sirve gusta asi esta todo muy por favor elise de una gracias please thanks thank you".split(
+    " ",
+  ),
+);
+
+/**
+ * Does this message tell ELISE to save the plan on screen (ADR-150)? `save`: it says so.
+ * `accept`: a whole-message yes ("bien, adelante"), which only answers a plan when the previous
+ * turn proposed or was saving it — the caller knows that. Null: anything else, or a "no".
+ */
+export function planGoAhead(message: string): "save" | "accept" | null {
+  const t = norm(message);
+  if (!t || NEGATED.test(t) || WITH_CHANGE.test(t)) return null;
+  const words = t.split(" ");
+  const calendar = CALENDAR.test(t);
+  if (SAVE_PLAN.test(t) || (calendar && PUT_PLAN.test(t))) return "save";
+  if (SAVE_IT.test(t) && (calendar || words.length <= 4)) return "save";
+  if (PUT_IT.test(t) && calendar) return "save";
+  // "Genial, gracias" closes the conversation (ADR-134): it accepts nothing.
+  if (words.includes("gracias") || words.includes("thanks")) return null;
+  return words.length <= 6 &&
+    words.some((w) => YES.has(w)) &&
+    words.every((w) => YES.has(w) || FILLER.has(w))
+    ? "accept"
+    : null;
+}
+
+/** Turn guidance when the user gives the go-ahead to the plan on screen; null otherwise. */
+export function planHint(input: {
+  message: string;
+  /** The day plans on screen. */
+  plans: readonly Pick<DayPlan, "date" | "blocks">[];
+  /** The previous reply's tool notes. */
+  lastNotes: readonly string[];
+}): string | null {
+  const open = input.plans.filter((p) => p.blocks.some((b) => b.state === "proposed"));
+  if (!open.length) return null;
+  const said = planGoAhead(input.message);
+  if (!said || (said === "accept" && !aboutPlan(input.lastNotes))) return null;
+  const which =
+    open.length === 1
+      ? `the plan for ${open[0]!.date}`
+      : `one of the plans on screen (${open.map((p) => p.date).join(", ")})`;
+  return `The user is giving the go-ahead to ${which}: call calendar.savePlan now, without asking again. "Subilo" about a plan means putting it in the calendar, never enlarging it on screen.`;
+}
+
+/** The previous turn proposed, changed or was saving a day's plan. */
+export const aboutPlan = (notes: readonly string[]) =>
+  notes.some((n) => /^(?:planning\.proposeDay|calendar\.savePlan)\b/.test(n));
+
 // ── Which day ────────────────────────────────────────────────────────────────
 
 const WEEKDAYS: Record<string, number> = {

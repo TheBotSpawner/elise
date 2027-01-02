@@ -8,6 +8,8 @@ import { getCapability } from "../capabilities/registry";
 export interface RuntimeLimits {
   maxModelTurns: number;
   maxToolCalls: number;
+  /** Once the turn has run this long, its next step answers with what it has (no more tools). */
+  answerAfterMs?: number;
 }
 
 // A batch request ("update these 10 habits") needs its reads plus one write per item: 6 steps
@@ -103,6 +105,8 @@ export async function* runElise(run: RunInput): AsyncGenerator<RuntimeEvent> {
   const usage: AIUsage = { inputTokens: 0, outputTokens: 0 };
   let text = "";
   let model: string | null = null;
+  const startedAt = Date.now();
+  let askedAgain = false;
 
   try {
     if (run.preset?.length) {
@@ -151,7 +155,9 @@ export async function* runElise(run: RunInput): AsyncGenerator<RuntimeEvent> {
 
       // The last allowed step answers with what the turn already has (ADR-048): no tools, so a
       // long chain of reads ends in an answer — never in "too many steps" after the data came in.
-      const last = turn === limits.maxModelTurns - 1 && traces.length > 0;
+      const late =
+        limits.answerAfterMs !== undefined && Date.now() - startedAt >= limits.answerAfterMs;
+      const last = (late || turn === limits.maxModelTurns - 1) && traces.length > 0;
       if (last) {
         items.push({
           type: "message",
@@ -196,6 +202,20 @@ export async function* runElise(run: RunInput): AsyncGenerator<RuntimeEvent> {
       // cancelled failed somewhere below: never let it pass as an empty answer.
       if (!timing.model && !spoke && calls.length === 0 && !run.signal?.aborted)
         throw new AppError("AI_PROVIDER_ERROR", "The model returned no response");
+
+      // It finished without saying anything: ask once more, and never end in a blank reply.
+      if (calls.length === 0 && !text.trim() && !run.signal?.aborted) {
+        if (askedAgain || turn === limits.maxModelTurns - 1)
+          throw new AppError("AI_PROVIDER_ERROR", "The model returned an empty answer");
+        askedAgain = true;
+        items.push({
+          type: "message",
+          role: "developer",
+          content:
+            "Your last response was empty and the user saw nothing. Do what they asked if it isn't done yet, then answer them.",
+        });
+        continue;
+      }
 
       if (calls.length === 0) {
         yield { type: "done", text, tools: traces, usage, model };
@@ -405,6 +425,13 @@ function baseNote(name: string, outcome: ToolCallOutcome): string {
   // "La segunda" next turn needs to know what was offered (ADR-148).
   if (outcome.status === "succeeded" && outcome.display?.kind === "choices")
     return `${name} ✓ offered: ${outcome.display.options.map((o) => `"${o.label}"`).join(", ")}`;
+  // A saved plan leaves its events' ids: a later change moves that event, never adds another.
+  if (outcome.status === "succeeded" && name === "calendar.savePlan") {
+    const { saved = [] } = (outcome.output ?? {}) as {
+      saved?: { event: string; title: string; time: string }[];
+    };
+    return `${name} ✓ ${saved.length} events: ${saved.map((e) => `"${e.title}" ${e.time} (id ${e.event})`).join(", ")}`;
+  }
   if (outcome.status === "succeeded" && outcome.display?.kind === "task") {
     return `${name} ✓ ${outcome.display.change} "${outcome.display.task.title}" (id ${outcome.display.task.id})`;
   }

@@ -303,6 +303,26 @@ describe("a turn with draft attachments", () => {
   });
 });
 
+describe("a turn cut by the server (ADR-150)", () => {
+  it("ends in an error to retry, never in a blank reply", async () => {
+    const line = (e: object) => `${JSON.stringify(e)}\n`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(line({ type: "status", state: "thinking" }))),
+    );
+    const { result } = renderHook(() =>
+      useEliseChat({ attachments: createDraftStore(fakeTransport().transport) }),
+    );
+    await act(async () => void (await result.current.send("Seguí")));
+    expect(result.current.messages.at(-1)).toMatchObject({
+      role: "assistant",
+      streaming: false,
+      error: { code: "TIMEOUT" },
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("the paperclip", () => {
   it("still offers Knowledge, and attaching to the message uses the same draft", async () => {
     vi.doMock("@/features/knowledge/actions", () => ({
