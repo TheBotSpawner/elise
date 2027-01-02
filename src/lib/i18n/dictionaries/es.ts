@@ -2182,6 +2182,9 @@ export const es: Dictionary = {
     showAll: (n: number) => `Ver los ${n}`,
     updated: (when: string) => `Actualizado ${when}`,
     attach: {
+      menu: "Agregar al mensaje",
+      camera: "Tomar una foto",
+      photos: "Elegir fotos",
       button: "Adjuntar un archivo",
       title: "¿Qué hago con este archivo?",
       onlyHere: "Adjuntar a este mensaje",

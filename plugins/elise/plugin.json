@@ -1,12 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "elise",
-  "version": "1.0.0",
-  "description": "Use ELISE from ChatGPT: your tasks, lists, notes, habits, goals, finance records and food diary, with a short guided start.",
+  "version": "1.0.1",
+  "description": "Usá ELISE desde ChatGPT: tus tareas, listas, notas, hábitos, objetivos, registros de finanzas y diario de comidas, con un recorrido de bienvenida.",
   "author": { "name": "ELISE" },
   "extensions": {
     "com.openai": {
-      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "onboardingSkill": "./skills/primeros-pasos/SKILL.md",
       "interface": {
         "displayName": "ELISE",
         "shortDescription": "Tu asistente personal",

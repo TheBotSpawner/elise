@@ -8,7 +8,7 @@ import { EXTERNAL_DOMAINS } from "@/core/external/scopes";
 const read = (path: string) => readFileSync(resolve("plugins/elise", path), "utf8");
 const json = (path: string) => JSON.parse(read(path));
 
-/** ADR-150: two manifests over one skill must not drift apart, nor from what ELISE exposes. */
+/** ADR-151: two manifests over one skill must not drift apart, nor from what ELISE exposes. */
 describe("ELISE plugin", () => {
   it("Claude and ChatGPT get the same plugin, version and server", () => {
     const claude = json(".claude-plugin/plugin.json");

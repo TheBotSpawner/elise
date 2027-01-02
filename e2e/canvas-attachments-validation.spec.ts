@@ -500,7 +500,7 @@ test("MOBILE — the paperclip picker is there (no drag & drop UI)", async ({ pa
   await page.goto("/");
   const typeBtn = page.getByRole("button", { name: "Escribir" }).first();
   if (await typeBtn.isVisible().catch(() => false)) await typeBtn.click();
-  await expect(page.getByRole("button", { name: "Adjuntar un archivo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Agregar al mensaje" })).toBeVisible();
   await expect(page.getByText("Soltá para adjuntar a ELISE")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("mobile-picker.png") });
 });

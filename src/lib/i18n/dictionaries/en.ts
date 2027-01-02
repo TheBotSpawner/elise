@@ -2149,6 +2149,9 @@ export const en = {
     showAll: (n: number) => `Show all ${n}`,
     updated: (when: string) => `Updated ${when}`,
     attach: {
+      menu: "Add to the message",
+      camera: "Take a photo",
+      photos: "Choose photos",
       button: "Attach a file",
       title: "What should ELISE do with this?",
       onlyHere: "Attach to this message",

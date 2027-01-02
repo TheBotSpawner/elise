@@ -1,15 +1,17 @@
 "use client";
 
-import { Paperclip } from "lucide-react";
-import { useRef, useState } from "react";
+import { Camera, Images, Paperclip, Plus } from "lucide-react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
+import { OverflowMenu } from "@/components/ui/sheet-menu";
 import { ATTACHMENT_TYPES } from "@/core/attachments/model";
 import { useAddFiles } from "@/features/chat/attachments-ui";
+import { messagePhoto, namedCapture } from "@/features/chat/photos";
 import { errorText } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
 
@@ -26,19 +28,42 @@ const PICK_ACCEPT = [
 const toKnowledgeOk = (f: File) =>
   UPLOAD_ACCEPT.split(",").some((e) => f.name.toLowerCase().endsWith(e));
 
+const TOUCH = "(pointer: coarse)";
+const subscribeTouch = (fn: () => void) => {
+  const q = window.matchMedia?.(TOUCH);
+  q?.addEventListener("change", fn);
+  return () => q?.removeEventListener("change", fn);
+};
+/** Only phones and tablets have a camera worth offering (elsewhere it opens a file picker). */
+const useTouch = () =>
+  useSyncExternalStore(
+    subscribeTouch,
+    () => window.matchMedia?.(TOUCH).matches ?? false,
+    () => false,
+  );
+
 /**
- * Attach from the composer. A chat file is never kept silently: the user chooses — attach it to
- * this message (the same draft as dropping a file, ADR-031) or add it to a Knowledge Space.
+ * The composer's "+" (ADR-150): take a photo (the system's camera), choose photos or attach a
+ * file. Photos join this message directly, like a pasted image. A file is never kept silently:
+ * the user chooses — attach it to this message (the same draft as dropping a file, ADR-031) or
+ * add it to a Knowledge Space.
  */
 export function AttachToKnowledge() {
   const { t } = useI18n();
   const addToDraft = useAddFiles();
+  const touch = useTouch();
   const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const photos = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [spaces, setSpaces] = useState<{ id: string; path: string }[] | null>(null);
   const [target, setTarget] = useState("");
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
+
+  async function addPhotos(list: File[]) {
+    addToDraft(await Promise.all(list.map(messagePhoto)));
+  }
 
   async function choose(list: File[]) {
     setFiles(list);
@@ -87,15 +112,59 @@ export function AttachToKnowledge() {
           if (list.length) void choose(list);
         }}
       />
-      <button
-        type="button"
-        onClick={() => input.current?.click()}
-        aria-label={t.knowledge.attach.button}
-        title={t.knowledge.attach.button}
-        className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-active hover:text-fg"
-      >
-        <Paperclip className="size-[18px]" aria-hidden />
-      </button>
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const list = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (list.length) void addPhotos(list.map((f) => namedCapture(f)));
+        }}
+      />
+      <input
+        ref={photos}
+        type="file"
+        multiple
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const list = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (list.length) void addPhotos(list);
+        }}
+      />
+      <OverflowMenu
+        label={t.knowledge.attach.menu}
+        side="top"
+        trigger={<Plus className="size-5" aria-hidden />}
+        className="shrink-0 md:size-11"
+        items={[
+          ...(touch
+            ? [
+                {
+                  label: t.knowledge.attach.camera,
+                  icon: Camera,
+                  onClick: () => camera.current?.click(),
+                },
+              ]
+            : []),
+          {
+            label: t.knowledge.attach.photos,
+            icon: Images,
+            onClick: () => photos.current?.click(),
+          },
+          {
+            label: t.knowledge.attach.button,
+            icon: Paperclip,
+            onClick: () => input.current?.click(),
+          },
+        ]}
+      />
       {/* Portaled: the composer is itself a <form>, and forms can't nest. */}
       {files.length > 0 &&
         createPortal(

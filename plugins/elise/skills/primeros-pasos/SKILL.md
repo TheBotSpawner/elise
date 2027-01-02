@@ -1,12 +1,13 @@
 ---
-name: get-started
-description: Welcome tour of ELISE. Use when someone has just added the ELISE plugin, asks to be walked through it, or asks what ELISE can do ("walk me through what it can do", "qué puedo hacer con ELISE", "cómo empiezo"). Not for a concrete request, such as creating a task.
+name: primeros-pasos
+description: Recorrido de bienvenida de ELISE, en español. Usar cuando alguien acaba de agregar el plugin de ELISE, quiere conocerlo o pregunta qué puede hacer («mostrame qué puedo hacer con ELISE», «cómo empiezo con ELISE»). No usar para un pedido concreto, como crear una tarea.
 ---
 
 # ELISE welcome tour
 
-Give a short, personal tour. Answer in the language the person writes in. If the message is only
-the automatic text sent after installing, use the `locale` that `elise_me` returns.
+Give a short, personal tour. Use the `locale` that `elise_me` returns, or Spanish if ELISE is
+not connected. The first message may be a ready-made English text that Claude or ChatGPT filled in:
+its language does not count. Switch only if the person writes in another language themselves.
 
 1. Call `elise_me`. It returns the person's name, today's date and the `domains` and `scopes` they
    granted.

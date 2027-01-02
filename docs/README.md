@@ -64,7 +64,8 @@ These documents are the source of truth for product and architecture decisions. 
 | ADR-148 | Todoist como proveedor de Tareas: proyectos = listas, subtareas y prioridad propias de Todoist, etiquetas de ELISE; OAuth con PKCE (migración 074) |
 | ADR-148 | Respuestas con botones en la transcripción (`ui.ask`: tocar una opción es escribirla, no aprueba nada), aprobaciones también ahí, pasos cerrados y agrupados, un acceso por fuente, calendario según el ancho de la tarjeta |
 | ADR-149 | Lo escrito le gana a lo que se oyó: un nombre dictado se escribe como figura en la captura, el correo o el banco; las imágenes pegadas se leen con detalle alto |
-| ADR-150 | Plugin de ELISE para Claude y ChatGPT (`plugins/elise`): el MCP más un recorrido de bienvenida; sin publicar |
+| ADR-151 | Plugin de ELISE para Claude y ChatGPT (`plugins/elise`): el MCP más un recorrido de bienvenida; sin publicar |
+| ADR-150 | Botón + en la barra en lugar del clip: tomar una foto (táctiles, con la cámara del sistema), elegir fotos o adjuntar un archivo; las fotos van directo al mensaje |
 | ADR-117 | Broadlink found by Desktop (local hello; the engine in WSL2 only sees DHCP), published IR profiles (SmartIR) before learning |
 | ADR-118 | Smart Life / Tuya: remotes already set up in Smart Life imported as ready devices, sent through Tuya's cloud (dev-linked account; consumer OAuth blocked), off by default |
 | ADR-119 | Smart Life / Tuya multiusuario: cada persona conecta SU cuenta por el OAuth oficial de Tuya (H5, su centro de datos), tokens cifrados por conexión, dispositivos de nube sin hub (migración 067), aislamiento por workspace |

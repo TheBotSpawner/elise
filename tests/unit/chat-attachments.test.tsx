@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicError } from "@/core/errors";
 import { I18nProvider } from "@/lib/i18n/client";
@@ -303,8 +303,18 @@ describe("a turn with draft attachments", () => {
   });
 });
 
-describe("the paperclip", () => {
+const touchScreen = (coarse: boolean) =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query === "(pointer: coarse)" ? coarse : true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+
+describe("the + menu", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("still offers Knowledge, and attaching to the message uses the same draft", async () => {
+    touchScreen(false);
     vi.doMock("@/features/knowledge/actions", () => ({
       listSpacesAction: async () => ({ ok: true, value: [{ id: "s1", path: "Trabajo" }] }),
       createSpaceAction: vi.fn(),
@@ -324,7 +334,12 @@ describe("the paperclip", () => {
         <AttachToKnowledge />
       </I18nProvider>,
     );
-    expect(screen.getByRole("button", { name: "Adjuntar un archivo" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Agregar al mensaje" }));
+    // No camera on a computer: there it would only open a file picker.
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Elegir fotos",
+      "Adjuntar un archivo",
+    ]);
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
     expect(input.accept).toContain(".png");
     const pdf = file("plan.pdf");
@@ -332,6 +347,29 @@ describe("the paperclip", () => {
     expect(await screen.findByText("Guardarlo en Conocimiento")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Adjuntar a este mensaje"));
     expect(add).toHaveBeenCalledWith([pdf]);
+    add.mockRestore();
+  });
+
+  it("touch screens: a photo from the camera joins the message directly", async () => {
+    touchScreen(true);
+    const { AttachToKnowledge } = await import("@/features/knowledge/attach-dialog");
+    const { draftAttachments } = await import("@/features/chat/draft-attachments");
+    const add = vi.spyOn(draftAttachments, "add").mockReturnValue([]);
+    const { container } = render(
+      <I18nProvider locale="es">
+        <AttachToKnowledge />
+      </I18nProvider>,
+    );
+    const input = container.querySelector<HTMLInputElement>('input[capture="environment"]')!;
+    const opened = vi.spyOn(input, "click").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Agregar al mensaje" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tomar una foto" }));
+    expect(opened).toHaveBeenCalled();
+    await act(async () => void fireEvent.change(input, { target: { files: [file("image.jpg")] } }));
+    expect(add).toHaveBeenCalledWith([
+      expect.objectContaining({ name: expect.stringMatching(/^foto-\d{8}-\d{6}\.jpg$/) }),
+    ]);
+    expect(screen.queryByText("Guardarlo en Conocimiento")).toBeNull();
     add.mockRestore();
   });
 });
