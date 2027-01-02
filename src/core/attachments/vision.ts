@@ -125,7 +125,7 @@ const normalized = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-
  * 3. the previous user turn carried images and this is its follow-up → those images;
  * 4. the message points at an image ("esa imagen", "lo que te mandé") → the latest image turn in
  *    the window, unless several different turns had images and the reference is singular → ask.
- * 5. the previous reply proposed a day's plan (ADR-150) → the latest image turn: a plan made
+ * 5. the previous reply proposed a day's plan (ADR-151) → the latest image turn: a plan made
  *    from a photo is corrected against it ("no, primero el video"), not against a memory of it.
  * Old, unrelated images are never resent.
  */

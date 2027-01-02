@@ -138,7 +138,7 @@ export interface ChatTurnInput {
 
 /**
  * The routes that run a turn are cut at 60 s (their `maxDuration`), and a cut turn says nothing
- * and saves nothing. Past this point the turn stops calling tools and answers (ADR-150).
+ * and saves nothing. Past this point the turn stops calling tools and answers (ADR-151).
  */
 const CHAT_LIMITS = { ...DEFAULT_LIMITS, answerAfterMs: 40_000 };
 
@@ -501,7 +501,7 @@ export async function prepareTurn(auth: AuthContext, input: ChatTurnInput): Prom
     );
   const turnHints = [
     contextHint,
-    // "Subilo", "bien, adelante" with a day's plan on screen: saving it is the next step (ADR-150).
+    // "Subilo", "bien, adelante" with a day's plan on screen: saving it is the next step (ADR-151).
     planHint({
       message: input.message,
       plans: workspace

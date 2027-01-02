@@ -1,4 +1,4 @@
-# ADR-150: El plan del día se sube entero y de una
+# ADR-151: El plan del día se sube entero y de una
 
 **Status:** Accepted (2027-01-02). Extiende ADR-098 (plan del día), ADR-149 (lo escrito gana) y ADR-060 (visión). Reemplaza un punto de ADR-098: guardar el plan ya no es un `calendar.createEvent` por bloque.
 

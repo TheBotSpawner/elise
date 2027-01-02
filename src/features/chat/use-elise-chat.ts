@@ -325,7 +325,7 @@ export function useEliseChat(initial: {
             }
           }
         }
-        // The server was cut before finishing (ADR-150): a failure to retry, never a blank reply.
+        // The server was cut before finishing (ADR-151): a failure to retry, never a blank reply.
         if (!ended)
           failed = {
             code: "TIMEOUT",

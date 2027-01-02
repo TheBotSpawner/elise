@@ -556,7 +556,7 @@ interface SavePlanOutput {
 }
 
 /**
- * The day's plan, accepted (ADR-150): every block still proposed becomes an event in ONE call.
+ * The day's plan, accepted (ADR-151): every block still proposed becomes an event in ONE call.
  * One event per call used up a turn's steps halfway through a normal day.
  */
 export const savePlanTool: ToolDefinition<z.infer<typeof savePlanInput>, SavePlanOutput> = {

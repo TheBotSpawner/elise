@@ -11,7 +11,7 @@ import { savePlanTool } from "@/core/tools/calendar";
 
 import { binding, makeCtx, makePorts, ScriptedAI } from "../../fixtures/core-fakes";
 
-/** The day plan goes to the calendar whole (ADR-150), from a real conversation. */
+/** The day plan goes to the calendar whole (ADR-151), from a real conversation. */
 const TZ = "America/Argentina/Buenos_Aires";
 const DATE = "2027-01-02";
 const CONN = "11111111-1111-4111-8111-111111111111";

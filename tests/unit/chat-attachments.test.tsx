@@ -303,7 +303,7 @@ describe("a turn with draft attachments", () => {
   });
 });
 
-describe("a turn cut by the server (ADR-150)", () => {
+describe("a turn cut by the server (ADR-151)", () => {
   it("ends in an error to retry, never in a blank reply", async () => {
     const line = (e: object) => `${JSON.stringify(e)}\n`;
     vi.stubGlobal(
