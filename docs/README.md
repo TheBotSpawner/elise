@@ -88,6 +88,7 @@ These documents are the source of truth for product and architecture decisions. 
 | ADR-134 | Cerrar la conversación con una despedida ("Gracias Elise", "Genial, gracias", "Listo Elise"): solo si es la frase entera, seguida de silencio, y nunca como respuesta a una pregunta de ELISE |
 | ADR-133 | Recomendar lugares: "dónde comer" va a Maps, no a la web; una sola búsqueda trae precio, horarios, cierre y reseñas; ELISE suma cómo llegar. Pendiente revisar los términos de Google y el costo |
 | ADR-132 | Búsquedas por parecido: palabras en cualquier orden, plurales, errores y sonido; exacto, luego parcial, luego parecido, y si hay empate ELISE pregunta. Tareas, listas, finanzas, Espacios, Métodos e Historial |
+| ADR-151 | El plan del día se sube entero con `calendar.savePlan`; «adelante» y «subilo» lo guardan; la foto acompaña al plan mientras se corrige; ningún turno termina en blanco |
 
 ## roadmap/
 

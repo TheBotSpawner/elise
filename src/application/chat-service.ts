@@ -13,7 +13,13 @@ import {
   repairTool,
   resolveRepairTarget,
 } from "@/core/agents/repair";
-import { methodNote, recentMethodId, runElise, toolNotes } from "@/core/agents/runtime";
+import {
+  DEFAULT_LIMITS,
+  methodNote,
+  recentMethodId,
+  runElise,
+  toolNotes,
+} from "@/core/agents/runtime";
 import {
   ECONOMY_SIGNAL,
   SHOPPING_SIGNAL,
@@ -45,7 +51,7 @@ import { generalContextApplies } from "@/core/knowledge/model";
 import { findCanonicalReferences, isLiteralRequest } from "@/core/lexicon";
 import { coarse, type LatLng } from "@/core/location/model";
 import { TurnPerf } from "@/core/perf";
-import { planFromReply } from "@/core/planning/day-plan";
+import { planFromReply, planHint } from "@/core/planning/day-plan";
 import { recallIntent, type RecallResult } from "@/core/recall/model";
 import { matchShortcut } from "@/core/shortcuts/match";
 import { stepsToCalls } from "@/core/shortcuts/model";
@@ -129,6 +135,12 @@ export interface ChatTurnInput {
   receivedAt?: number;
   authMs?: number;
 }
+
+/**
+ * The routes that run a turn are cut at 60 s (their `maxDuration`), and a cut turn says nothing
+ * and saves nothing. Past this point the turn stops calling tools and answers (ADR-151).
+ */
+const CHAT_LIMITS = { ...DEFAULT_LIMITS, answerAfterMs: 40_000 };
 
 /** Where a turn's events go: an HTTP stream, a GPT-Live delegation, a test… */
 export type TurnEventSink = (event: ChatStreamEvent) => void;
@@ -316,7 +328,13 @@ export async function prepareTurn(auth: AuthContext, input: ChatTurnInput): Prom
     const ids = [...imageRefs.byMessage.values()].flat();
     const loaded = await perf.time(
       "history_images",
-      loadThreadImages(auth, thread.ref, ids, input.message),
+      loadThreadImages(
+        auth,
+        thread.ref,
+        ids,
+        input.message,
+        imageRefs.reason === "plan" ? "high" : undefined,
+      ),
     );
     const nameOf = (id: string) =>
       history.flatMap((m) => m.attachments ?? []).find((a) => a.id === id)?.name ?? id;
@@ -483,6 +501,15 @@ export async function prepareTurn(auth: AuthContext, input: ChatTurnInput): Prom
     );
   const turnHints = [
     contextHint,
+    // "Subilo", "bien, adelante" with a day's plan on screen: saving it is the next step (ADR-151).
+    planHint({
+      message: input.message,
+      plans: workspace
+        .state()
+        .surfaces.filter((s) => s.type === "day_plan")
+        .map((s) => s.payload as SurfacePayloads["day_plan"]),
+      lastNotes: history.findLast((m) => m.role === "assistant")?.toolNotes ?? [],
+    }),
     // "Mostrame los hábitos de hoy" right after talking about tasks: habits are their own
     // module (a day plan, a task list or a method on screen must not pull it into tasks).
     /(?<!\p{L})h[aá]bitos?(?!\p{L})|(?<!\p{L})habits?(?!\p{L})/iu.test(input.message)
@@ -871,6 +898,7 @@ export async function prepareTurn(auth: AuthContext, input: ChatTurnInput): Prom
             ...route,
             ...(adaptive ? { escalate: escalateAfter } : {}),
             ...(signal ? { signal } : {}),
+            limits: CHAT_LIMITS,
             tools: selection.tools,
             moreTools: selection.rest,
           })) {

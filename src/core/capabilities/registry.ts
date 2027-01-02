@@ -100,6 +100,8 @@ const CAPABILITIES: Record<CapabilityKey, CapabilityDefinition> = {
       // Simple personal events proceed; tools escalate to external_communication when an
       // event involves other people (docs/architecture/15 §18, 08 §16).
       createEvent: { kind: "write", risk: "medium", defaultApproval: "ask_when_uncertain" },
+      // The day plan the user accepted, whole (ADR-151): their own blocks, never with guests.
+      savePlan: { kind: "write", risk: "medium", defaultApproval: "ask_when_uncertain" },
       updateEvent: { kind: "write", risk: "medium", defaultApproval: "ask_when_uncertain" },
       deleteEvent: { kind: "destructive", risk: "high", defaultApproval: "always_ask" },
     },

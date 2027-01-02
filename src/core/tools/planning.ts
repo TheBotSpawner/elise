@@ -294,7 +294,7 @@ export const proposeDayTool: ToolDefinition = {
         freeStretches: plan.gaps.map((g) => `${g.start}–${g.end}`),
         ...(events === null ? { calendarUnavailable: true } : {}),
         instructions:
-          "The plan is on screen as a timeline: don't read it out. Say its shape in one or two sentences (when the day starts, the fixed commitments, any overlap to resolve) and offer to save it. It is a proposal: nothing is in the calendar until the user asks to save it. Then create each block with state 'proposed' via calendar.createEvent with exactly these times (blocks already saved or alreadyInCalendar are never created again). To change it, call planning.proposeDay again with the whole updated day.",
+          "The plan is on screen as a timeline: don't read it out. Say its shape in one or two sentences (when the day starts, the fixed commitments, any overlap to resolve) and ask whether to put it in the calendar: that is a plan's next step (\"¿Lo subo al calendario?\", nothing else to choose). It is a proposal: nothing is in the calendar yet. When the user accepts it or asks to save it, call calendar.savePlan once: it saves every block. To change it, call planning.proposeDay again with the whole updated day.",
       },
       display: { kind: "day_plan", plan },
     };

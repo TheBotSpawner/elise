@@ -1,4 +1,5 @@
 import { ATTACHMENT_TYPES, type SentAttachment } from "./model";
+import { aboutPlan, planGoAhead } from "../planning/day-plan";
 
 /**
  * Conversational vision (ADR-060): the images a turn sends to the model, and at what detail.
@@ -14,7 +15,7 @@ export const isImage = (a: { mimeType: string }) => ATTACHMENT_TYPES[a.mimeType]
 
 /** Requests that need every word: read, copy, extract, list, act on what is written. */
 const READING =
-  /\b(qu[eé] dice|le[eé]|leer|lee|transcrib\w*|copi\w*|extra\w*|[ií]tems?|items?|lista|agreg\w*|sum\w*|carg\w*|anot\w*|texto|escrit\w*|pizarr\w*|nota|notas|recibo|ticket|factura|formulario|tabla|error|mensaje de error|captura|screenshot|what does it say|read|text|extract|copy|add|list|whiteboard|receipt|invoice|form|table|handwrit\w*)\b/i;
+  /\b(qu[eé] dice|le[eé]|leer|lee|transcrib\w*|copi\w*|extra\w*|[ií]tems?|items?|lista|agreg\w*|sum\w*|carg\w*|anot\w*|texto|escrit\w*|pizarr\w*|nota|notas|recibo|ticket|factura|formulario|tabla|(?:re)?planific\w*|(?:re)?organi[zc]\w*|cronograma|agenda|entregas?|pendientes?|plan|schedule|error|mensaje de error|captura|screenshot|what does it say|read|text|extract|copy|add|list|whiteboard|receipt|invoice|form|table|handwrit\w*)\b/i;
 /** File names of document-like images (screenshots, pasted images, scans, whiteboards…). */
 const DOCUMENT_NAME =
   /(screenshot|captura|pegada|pasted|screen ?shot|scan|escane|whiteboard|pizarra|receipt|recibo|ticket|factura|invoice|nota|note|form|learning|lista|list|board)/i;
@@ -96,6 +97,7 @@ export interface HistoryWithFiles {
   role: "user" | "assistant";
   content: string;
   attachments?: readonly SentAttachment[];
+  toolNotes?: readonly string[];
 }
 
 /** How many earlier messages may still be "the image" (≈ the last few exchanges). */
@@ -108,7 +110,7 @@ export type ImageContext =
   /** Earlier images to show again, by history index → attachment ids. */
   | {
       kind: "resend";
-      reason: "named" | "follow_up" | "reference";
+      reason: "named" | "follow_up" | "reference" | "plan";
       byMessage: Map<number, string[]>;
     }
   /** Several plausible images and nothing says which: ask (by name), resend none. */
@@ -123,6 +125,8 @@ const normalized = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-
  * 3. the previous user turn carried images and this is its follow-up → those images;
  * 4. the message points at an image ("esa imagen", "lo que te mandé") → the latest image turn in
  *    the window, unless several different turns had images and the reference is singular → ask.
+ * 5. the previous reply proposed a day's plan (ADR-151) → the latest image turn: a plan made
+ *    from a photo is corrected against it ("no, primero el video"), not against a memory of it.
  * Old, unrelated images are never resent.
  */
 export function resolveImageContext(
@@ -141,7 +145,7 @@ export function resolveImageContext(
   if (!turns.length) return { kind: "none" };
   const pack = (
     picked: { index: number; ids: string[] }[],
-    reason: "named" | "follow_up" | "reference",
+    reason: "named" | "follow_up" | "reference" | "plan",
   ) => {
     const byMessage = new Map<number, string[]>();
     let left = MAX_CONTEXT_IMAGES;
@@ -175,7 +179,13 @@ export function resolveImageContext(
     return pack([{ index: latest.index, ids: latest.images.map((a) => a.id) }], "follow_up");
 
   // 4. A reference to "the image" further back in the window.
-  if (!REFERENCE.test(message)) return { kind: "none" };
+  if (!REFERENCE.test(message)) {
+    const reply = history.findLast((m) => m.role === "assistant");
+    // A go-ahead needs no image: the plan is saved as shown.
+    return aboutPlan(reply?.toolNotes ?? []) && !planGoAhead(message)
+      ? pack([{ index: latest.index, ids: latest.images.map((a) => a.id) }], "plan")
+      : { kind: "none" };
+  }
   const distinct = turns.flatMap((t) => t.images);
   const plural = /\b(im[aá]genes|fotos|capturas|screenshots|images|photos)\b/i.test(message);
   if (turns.length > 1 && !plural)

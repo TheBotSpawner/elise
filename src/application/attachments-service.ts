@@ -355,6 +355,8 @@ export async function loadThreadImages(
   thread: ThreadRef,
   ids: string[],
   message: string,
+  /** Known to be read for its words (a plan's whiteboard), whatever this message says. */
+  detail?: ImageDetail,
 ): Promise<{
   images: Map<string, { url: string; detail: ImageDetail }>;
   unavailable: string[];
@@ -381,7 +383,7 @@ export async function loadThreadImages(
       const size = imageSize(row.mime_type, data);
       images.set(row.id, {
         url: `data:${row.mime_type};base64,${Buffer.from(data).toString("base64")}`,
-        detail: imageDetail({ name: row.name, message, ...(size ?? {}) }),
+        detail: detail ?? imageDetail({ name: row.name, message, ...(size ?? {}) }),
       });
     }),
   );

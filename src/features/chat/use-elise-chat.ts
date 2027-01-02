@@ -228,6 +228,7 @@ export function useEliseChat(initial: {
 
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
         let buffer = "";
+        let ended = false;
         for (;;) {
           const { value, done } = await reader.read();
           if (done) break;
@@ -308,9 +309,11 @@ export function useEliseChat(initial: {
                 }));
                 break;
               case "error":
+                ended = true;
                 failed = event.error;
                 break;
               case "done":
+                ended = true;
                 // Each reply keeps the interaction "recent" for Inicio (3 h window).
                 if (thread.current) touchThread(thread.current.id);
                 if (event.messageId)
@@ -322,6 +325,15 @@ export function useEliseChat(initial: {
             }
           }
         }
+        // The server was cut before finishing (ADR-151): a failure to retry, never a blank reply.
+        if (!ended)
+          failed = {
+            code: "TIMEOUT",
+            message: "",
+            retryable: true,
+            recovery: "retry",
+            referenceId: "",
+          };
       } catch (error) {
         if (timedOut || !(error instanceof DOMException && error.name === "AbortError")) {
           failed = {
