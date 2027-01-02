@@ -224,7 +224,8 @@ test("B/C · attach, describe; then act WITHOUT re-attaching", async ({ page }, 
   if (await fresh.isVisible()) await fresh.click();
   // The paperclip, as a user does it.
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Adjuntar un archivo" }).click();
+  await page.getByRole("button", { name: "Agregar al mensaje" }).first().click();
+  await page.getByRole("menuitem", { name: "Adjuntar un archivo" }).click();
   await (
     await chooser
   ).setFiles({
