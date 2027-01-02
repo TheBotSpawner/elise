@@ -100,6 +100,7 @@ export function OverflowMenu({
   label,
   items,
   trigger,
+  side = "bottom",
   className,
 }: {
   /** Accessible name of the trigger, and the sheet's title on phones. */
@@ -107,6 +108,8 @@ export function OverflowMenu({
   items: readonly MenuAction[];
   /** A custom trigger's content; default "⋯". */
   trigger?: ReactNode;
+  /** Where the anchored menu opens: "top" for a trigger at the bottom of the screen. */
+  side?: "top" | "bottom";
   className?: string;
 }) {
   const [open, setOpen] = useState<"menu" | "sheet" | null>(null);
@@ -146,7 +149,10 @@ export function OverflowMenu({
         <div
           role="menu"
           aria-label={label}
-          className="absolute top-full right-0 z-40 mt-1 flex w-56 flex-col rounded-2xl border border-border bg-[var(--menu-bg)] p-1 shadow-lg backdrop-blur"
+          className={cn(
+            "absolute right-0 z-40 flex w-56 flex-col rounded-2xl border border-border bg-[var(--menu-bg)] p-1 shadow-lg backdrop-blur",
+            side === "top" ? "bottom-full mb-1" : "top-full mt-1",
+          )}
         >
           {ordered(items).map((i) => (
             <SheetRow

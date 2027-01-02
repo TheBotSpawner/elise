@@ -97,7 +97,8 @@ async function askWithFile(
   )
     await page.getByRole("button", { name: "Escribir" }).first().click();
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Adjuntar un archivo" }).first().click();
+  await page.getByRole("button", { name: "Agregar al mensaje" }).first().click();
+  await page.getByRole("menuitem", { name: "Adjuntar un archivo" }).click();
   await (await chooser).setFiles(file);
   await page.getByRole("button", { name: /Adjuntar a este mensaje/ }).click();
   await expect(page.getByText(file.name).first()).toBeVisible({ timeout: 30_000 });
