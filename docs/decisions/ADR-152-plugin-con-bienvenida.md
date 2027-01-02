@@ -1,4 +1,4 @@
-# ADR-151: Plugin de ELISE con recorrido de bienvenida
+# ADR-152: Plugin de ELISE con recorrido de bienvenida
 
 **Status:** Accepted (2026-12-29). Extiende ADR-142 (apps conectadas).
 

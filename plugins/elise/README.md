@@ -1,6 +1,6 @@
 # ELISE plugin for Claude and ChatGPT
 
-ELISE's remote MCP server plus a welcome skill (`primeros-pasos`), ADR-151. One folder, two manifests:
+ELISE's remote MCP server plus a welcome skill (`primeros-pasos`), ADR-152. One folder, two manifests:
 
 | File                         | Read by |
 | ---------------------------- | ------- |
